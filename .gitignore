@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+
+# Segredos: nunca versionar
+appsettings.json
+appsettings.*.json
+!appsettings.example.json
+docs/comandos_ami.txt

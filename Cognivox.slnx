@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/adapters/">
+    <Project Path="src/adapters/Cognivox.Adapters.csproj" />
+  </Folder>
+  <Folder Name="/src/application/">
+    <Project Path="src/application/Cognivox.Application.csproj" />
+  </Folder>
+  <Folder Name="/src/domain/">
+    <Project Path="src/domain/Cognivox.Domain.csproj" />
+  </Folder>
+  <Folder Name="/src/presentation/">
+    <Project Path="src/presentation/Cognivox.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Cognivox.Tests/Cognivox.Tests.csproj" />
+  </Folder>
+</Solution>

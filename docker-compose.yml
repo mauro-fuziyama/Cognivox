@@ -1,0 +1,13 @@
+services:
+  cognivox:
+    build: .
+    restart: unless-stopped
+    environment:
+      # Dentro do container é preciso ouvir em todas as interfaces.
+      AudioSocket__ListenAddress: 0.0.0.0
+    ports:
+      # Troque 127.0.0.1 pelo IP da rede interna se o Asterisk estiver em outra máquina.
+      - "127.0.0.1:9092:9092"
+    volumes:
+      # As credenciais ficam fora da imagem. Em Ami:Host use o IP do Asterisk, não 127.0.0.1.
+      - ./src/presentation/appsettings.json:/app/appsettings.json:ro

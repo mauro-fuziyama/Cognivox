@@ -1,0 +1,13 @@
+; O usuário AMI precisa de read=call,dialplan (o evento VarSet é da classe dialplan)
+; e write=call,originate.
+
+[cognivox-voz]
+; Chamadas originadas já chegam com COGNIVOX_UUID definido pelo Originate.
+exten => s,1,Answer()
+ same => n,ExecIf($["${COGNIVOX_UUID}" = ""]?Set(COGNIVOX_UUID=${UUID()}))
+ same => n,AudioSocket(${COGNIVOX_UUID},127.0.0.1:9092)
+ same => n,Hangup()
+
+[cognivox-filas]
+exten => 600,1,Queue(suporte)
+ same => n,Hangup()

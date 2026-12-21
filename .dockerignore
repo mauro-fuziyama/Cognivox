@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+.git/
+.vs/
+docs/
+specs/
+tests/
+**/appsettings.json
+**/appsettings.*.json
