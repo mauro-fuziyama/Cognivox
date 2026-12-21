@@ -32,10 +32,12 @@ public sealed class VoiceCallHandler(
         try
         {
             var operacao = operacaoFactory.Criar(session.DialedNumber);
-            var settings = new ConversationSettings(operacao.Instrucoes, CallToolCatalog.Build(operacao.Filas));
+            var ferramentas = operacao.Ferramentas;
+            var settings = new ConversationSettings(
+                operacao.Instrucoes, CallToolCatalog.Build(operacao.Filas, ferramentas));
             await using var modelSession = await voiceModel.ConnectAsync(settings, cancellationToken);
             using var callEnd = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            await CreateConversation(session, operacao, audioChannel, modelSession, callEnd).RunAsync();
+            await CreateConversation(session, operacao, ferramentas, audioChannel, modelSession, callEnd).RunAsync();
         }
         finally
         {
@@ -45,14 +47,14 @@ public sealed class VoiceCallHandler(
     }
 
     private VoiceConversation CreateConversation(
-        CallSession session, IOperacao operacao, IAudioChannel audioChannel, IVoiceModelSession modelSession,
-        CancellationTokenSource callEnd)
+        CallSession session, IOperacao operacao, IReadOnlyCollection<Ferramenta> ferramentas,
+        IAudioChannel audioChannel, IVoiceModelSession modelSession, CancellationTokenSource callEnd)
     {
         var logger = loggerFactory.CreateLogger<VoiceConversation>();
         var playback = new PlaybackBuffer();
         var atendimento = new Atendimento(session, operacao.Filas, callControl, modelSession, playback, callEnd.Token);
         var dispatcher = new OperacaoDispatcher(operacao, atendimento, logger);
-        var toolExecutor = new CallToolExecutor(dispatcher, atendimento, logger);
+        var toolExecutor = new CallToolExecutor(dispatcher, atendimento, ferramentas, logger);
         return new VoiceConversation(
             session, audioChannel, modelSession, playback, dispatcher, toolExecutor, callEnd, logger);
     }

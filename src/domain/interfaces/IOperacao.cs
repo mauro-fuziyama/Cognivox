@@ -3,8 +3,8 @@ using Cognivox.Domain.Entities;
 namespace Cognivox.Domain.Interfaces;
 
 /// <summary>
-/// Regras de um tipo de atendimento. Uma instância é criada por chamada e seus métodos assíncronos
-/// são chamados um de cada vez, então ela pode guardar estado sem sincronização.
+/// Regras de um tipo de atendimento. Uma instância é criada por chamada. Seus métodos assíncronos e
+/// suas ferramentas são chamados um de cada vez, então ela pode guardar estado sem sincronização.
 /// </summary>
 public interface IOperacao
 {
@@ -13,6 +13,9 @@ public interface IOperacao
 
     /// <summary>Filas para as quais esta operação pode transferir. Vazia desativa a transferência.</summary>
     IReadOnlyCollection<string> Filas { get; }
+
+    /// <summary>Ferramentas próprias oferecidas ao modelo, lidas uma vez no início da chamada.</summary>
+    IReadOnlyCollection<Ferramenta> Ferramentas { get; }
 
     /// <summary>Recebe os acontecimentos da conversa, na ordem em que ocorreram.</summary>
     Task AoReceberEventoAsync(

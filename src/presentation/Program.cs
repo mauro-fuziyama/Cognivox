@@ -15,6 +15,7 @@ builder.Services.AddOptions<AmiOptions>()
 builder.Services.AddOptions<RealtimeOptions>()
     .BindConfiguration(RealtimeOptions.SectionName)
     .Validate(options => options.ApiKey != "", "Preencha OpenAiRealtime:ApiKey")
+    .Validate(options => options.Model != "", "Preencha OpenAiRealtime:Model")
     .ValidateOnStart();
 builder.Services.AddOptions<AudioSocketOptions>().BindConfiguration(AudioSocketOptions.SectionName);
 

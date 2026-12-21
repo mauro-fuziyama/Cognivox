@@ -6,7 +6,7 @@ public sealed class RealtimeOptions
 
     public string Endpoint { get; set; } = "wss://api.openai.com/v1/realtime";
     public string ApiKey { get; set; } = "";
-    public string Model { get; set; } = "gpt-realtime-2.1";
+    public string Model { get; set; } = "";
     public string Voice { get; set; } = "marin";
 
     /// <summary>O gpt-live-transcribe não serve aqui: ele não aceita a detecção de fala do servidor.</summary>

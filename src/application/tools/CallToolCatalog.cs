@@ -12,7 +12,8 @@ public static class CallToolCatalog
     public const string QueueArgument = "fila";
     public const string DigitsArgument = "digitos";
 
-    public static IReadOnlyList<ToolDefinition> Build(IReadOnlyCollection<string> queueNames)
+    public static IReadOnlyList<ToolDefinition> Build(
+        IReadOnlyCollection<string> queueNames, IReadOnlyCollection<Ferramenta> ferramentas)
     {
         var tools = new List<ToolDefinition>
         {
@@ -26,7 +27,23 @@ public static class CallToolCatalog
         if (queueNames.Count > 0)
             tools.Add(BuildTransferTool(queueNames));
 
+        tools.AddRange(ferramentas.Select(ferramenta =>
+            new ToolDefinition(ferramenta.Nome, ferramenta.Descricao, ferramenta.ParametrosJson)));
+        EnsureUniqueNames(ferramentas);
         return tools;
+    }
+
+    private static void EnsureUniqueNames(IReadOnlyCollection<Ferramenta> ferramentas)
+    {
+        var repeatedNames = ferramentas.Select(ferramenta => ferramenta.Nome)
+            .Concat([TransferToQueue, Hangup, SendDtmf])
+            .GroupBy(name => name)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .ToList();
+
+        if (repeatedNames.Count > 0)
+            throw new InvalidOperationException($"Nome de ferramenta repetido: {string.Join(", ", repeatedNames)}");
     }
 
     private static ToolDefinition BuildTransferTool(IReadOnlyCollection<string> queueNames) =>

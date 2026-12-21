@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO.Pipelines;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Cognivox.Adapters.Ami;
 using Cognivox.Adapters.AudioSocket;
 using Cognivox.Adapters.Realtime;
@@ -35,8 +37,9 @@ public sealed class CallFlowTests : IDisposable
         _amiClient = new AmiClient(amiOptions, new AmiEventHandler(_registry), NullLogger<AmiClient>.Instance);
         ICallControl callControl = new AmiCallControl(_amiClient, amiOptions);
         var operacaoFactory = new OperacaoFactory(
-            [new(OperacaoPadrao.Nome, () => new OperacaoPadrao(callControl)), new("Vendas", () => _vendas)],
-            new Dictionary<string, string> { ["2000"] = "Vendas" }, NullLogger<OperacaoFactory>.Instance);
+            [new(OperacaoPadrao.Nome, () => new OperacaoPadrao(callControl)), new("Vendas", () => _vendas),
+                new("Informacoes", () => new OperacaoInformacoes())],
+            new Dictionary<string, string> { ["2000"] = "Vendas", ["4000"] = "Informacoes" }, NullLogger<OperacaoFactory>.Instance);
         _callHandler = new VoiceCallHandler(_registry, new RealtimeVoiceModel(realtimeOptions), operacaoFactory,
             callControl, NullLoggerFactory.Instance);
     }
@@ -150,6 +153,56 @@ public sealed class CallFlowTests : IDisposable
             _vendas.Eventos);
     }
 
+    [Theory]
+    [InlineData("horário em feriados", "Nos feriados abrimos das 9h às 13h.")]
+    [InlineData("falha", "A informação não está disponível.")]
+    public async Task Ferramenta_da_operacao_responde_ao_modelo(string pergunta, string expectedOutput)
+    {
+        var token = _deadline.Token;
+        var sessionId = Guid.NewGuid();
+        await ConnectAmiAsync(sessionId, "4000", token);
+        var (callerInput, _, handling) = StartCall(sessionId, token);
+        await _realtimeApi.AcceptAsync();
+        var tools = (await _realtimeApi.WaitForEventAsync("session.update", token))["session"]!["tools"]!.AsArray();
+        var tool = Assert.Single(tools, candidate => (string?)candidate!["name"] == "buscar_informacao_empresa");
+        Assert.Equal("string", (string?)tool!["parameters"]!["properties"]!["pergunta"]!["type"]);
+        await _realtimeApi.WaitForEventAsync("response.create", token);
+
+        var arguments = JsonSerializer.Serialize(JsonSerializer.Serialize(new { pergunta }));
+        await _realtimeApi.SendAsync($$"""
+            {"type":"response.done","response":{"status":"completed","output":[{"type":"function_call",
+            "name":"buscar_informacao_empresa","call_id":"call_9","arguments":{{arguments}} }]} }
+            """, token);
+
+        var output = (await _realtimeApi.WaitForEventAsync("conversation.item.create", token))["item"]!;
+        Assert.Equal("call_9", (string?)output["call_id"]);
+        Assert.Contains(expectedOutput, ReadOutput(output));
+        Assert.DoesNotContain("detalhe interno", ReadOutput(output));
+        await _realtimeApi.WaitForEventAsync("response.create", token);
+
+        await callerInput.WriteAsync(new byte[] { 0, 0, 0 }, token);
+        await handling;
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Operacao_padrao_so_avisa_da_transferencia_quando_nao_ha_filas(bool hasQueue, bool expectsNotice)
+    {
+        var amiOptions = new AmiOptions();
+        if (hasQueue)
+            amiOptions.Queues["suporte"] = "600";
+
+        var operacao = new OperacaoPadrao(new AmiCallControl(_amiClient, Options.Create(amiOptions)));
+
+        Assert.Equal(expectsNotice, operacao.Instrucoes.Contains("está sendo transferida"));
+    }
+
+    [Fact]
+    public void Ferramenta_com_nome_reservado_e_recusada() =>
+        Assert.Throws<InvalidOperationException>(() => CallToolCatalog.Build(
+            [], [new(CallToolCatalog.Hangup, "", "{}", (_, _, _) => Task.FromResult(""))]));
+
     [Fact]
     public async Task Parar_o_servico_ainda_entrega_o_encerramento_e_bloqueia_novas_acoes()
     {
@@ -236,6 +289,43 @@ public sealed class CallFlowTests : IDisposable
         return (callerPipe.Writer.AsStream(), playedFrames, handling);
     }
 
+    /// <summary>As falhas vão em JSON, com os acentos escapados.</summary>
+    private static string ReadOutput(JsonNode output)
+    {
+        var text = (string)output["output"]!;
+        return text.StartsWith('{') ? (string)JsonNode.Parse(text)!["erro"]! : text;
+    }
+
+    /// <summary>Simula a busca em uma RAG.</summary>
+    private sealed class OperacaoInformacoes : IOperacao
+    {
+        public string Instrucoes => "Responda só com base na busca.";
+
+        public IReadOnlyCollection<string> Filas => [];
+
+        public IReadOnlyCollection<Ferramenta> Ferramentas =>
+        [
+            new("buscar_informacao_empresa",
+                "Busca informações da empresa: horários, preços, políticas e serviços.",
+                """{"type":"object","properties":{"pergunta":{"type":"string"}},"required":["pergunta"]}""",
+                BuscarAsync)
+        ];
+
+        public Task AoReceberEventoAsync(
+            EventoAtendimento evento, IAtendimento atendimento, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task<AutorizacaoAcao> AutorizarAcaoAsync(
+            AcaoSolicitada acao, IAtendimento atendimento, CancellationToken cancellationToken) =>
+            Task.FromResult(AutorizacaoAcao.Permitir());
+
+        private static Task<string> BuscarAsync(
+            string argumentosJson, IAtendimento atendimento, CancellationToken cancellationToken) =>
+            ToolArguments.ReadText(argumentosJson, "pergunta") == "falha"
+                ? throw new InvalidOperationException("detalhe interno")
+                : Task.FromResult("Nos feriados abrimos das 9h às 13h.");
+    }
+
     /// <summary>Consulta um pedido quando o cliente fala dele, só encerra depois disso e registra o que recebe.</summary>
     private sealed class OperacaoVendas : IOperacao
     {
@@ -244,6 +334,8 @@ public sealed class CallFlowTests : IDisposable
         public string Instrucoes => "Atenda vendas.";
 
         public IReadOnlyCollection<string> Filas => [];
+
+        public IReadOnlyCollection<Ferramenta> Ferramentas => [];
 
         public string? FalhaAposEncerramento { get; private set; }
 

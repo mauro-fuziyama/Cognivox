@@ -32,6 +32,7 @@ Informações de senha e token nunca devem ficar expostas no código. Devem ser 
 - A variável de canal `COGNIVOX_UUID` liga a sessão de áudio ao Uniqueid e ao Linkedid pelo evento VarSet. Exemplo de dialplan em `docs/asterisk/extensions.conf.example`.
 - As regras de cada tipo de atendimento ficam em implementações de `IOperacao`, uma instância por chamada. O número discado (`Exten` do evento Newchannel) escolhe a operação por `Operacoes:PorNumeroDiscado`; sem correspondência, vale `OperacaoPadrao`. Novas operações vão em `src/application/operacoes` e são registradas no `Program.cs`.
 - `OperacaoDispatcher` entrega os eventos à `IOperacao` em ordem, um por vez e fora do fluxo de áudio. A operação age por `IAtendimento` e autoriza toda ação do modelo antes da execução; uma falha ao decidir nega a ação. `AtendimentoEncerrado` é entregue por último, depois que a chamada acabou, com limite de 10 segundos.
+- `IOperacao.Ferramentas` declara ações próprias da operação para o modelo. Passam pela mesma autorização e fila das demais. A RAG será uma dessas ferramentas; ainda não existe no código.
 - A transcrição da fala do cliente usa `gpt-transcribe`. O `gpt-live-transcribe` não aceita detecção de fala do servidor.
 - MySQL ainda não é usado no código.
 

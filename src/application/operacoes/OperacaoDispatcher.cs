@@ -1,5 +1,7 @@
+using System.Text.Json;
 using System.Threading.Channels;
 using Cognivox.Domain.Entities;
+using Cognivox.Domain.Errors;
 using Cognivox.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -47,6 +49,44 @@ public sealed class OperacaoDispatcher(IOperacao operacao, IAtendimento atendime
         var decisao = new TaskCompletionSource<AutorizacaoAcao>(TaskCreationOptions.RunContinuationsAsynchronously);
         _chamadas.Writer.TryWrite(async token => decisao.TrySetResult(await DecidirAsync(acao, token)));
         return await decisao.Task.WaitAsync(cancellationToken);
+    }
+
+    /// <summary>Falhas inesperadas vão para o log, e o modelo recebe só um aviso genérico.</summary>
+    public async Task<string> ExecutarFerramentaAsync(
+        Ferramenta ferramenta, string argumentosJson, CancellationToken cancellationToken)
+    {
+        var resultado = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _chamadas.Writer.TryWrite(async token =>
+        {
+            // Interrompe também quando o cliente desliga, para não atrasar o encerramento.
+            using var interrupcao = CancellationTokenSource.CreateLinkedTokenSource(token, cancellationToken);
+            await ExecutarAsync(ferramenta, argumentosJson, resultado, interrupcao.Token);
+        });
+        return await resultado.Task.WaitAsync(cancellationToken);
+    }
+
+    private async Task ExecutarAsync(
+        Ferramenta ferramenta, string argumentosJson, TaskCompletionSource<string> resultado,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            resultado.TrySetResult(await ferramenta.Executar(argumentosJson, atendimento, cancellationToken));
+        }
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            resultado.TrySetCanceled(cancellationToken);
+        }
+        catch (Exception exception) when (exception is CallControlException or JsonException)
+        {
+            resultado.TrySetException(exception);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "A ferramenta {Ferramenta} falhou", ferramenta.Nome);
+            resultado.TrySetException(new CallControlException("A ferramenta falhou. A informação não está disponível."));
+        }
     }
 
     private async Task ExecutarAsync(CancellationToken cancellationToken)

@@ -135,7 +135,7 @@ public sealed class VoiceConversation(
         foreach (var toolCall in toolCalls)
         {
             var outcome = await toolExecutor.ExecuteAsync(toolCall, cancellationToken);
-            await modelSession.SendToolResultAsync(toolCall.CallId, outcome.ResultJson, cancellationToken);
+            await modelSession.SendToolResultAsync(toolCall.CallId, outcome.Result, cancellationToken);
             conversationContinues &= outcome.ConversationContinues;
         }
 

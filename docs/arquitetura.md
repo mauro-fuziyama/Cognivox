@@ -22,4 +22,6 @@
 * A operação recebe os eventos da conversa em tipos próprios do domínio, fora do fluxo de áudio
 * A operação é avisada do início e do fim da chamada
 * A operação autoriza cada ação pedida pelo modelo antes da execução
+* A operação pode oferecer ferramentas próprias ao modelo, como a busca em uma RAG, que será definida depois
+* As filas de transferência ainda não serão configuradas. Por enquanto, o cliente apenas ouve que a ligação está sendo transferida
 * As customizações de cada atendimento, como consultas a recursos externos incluídas no contexto da conversa, são implementadas na própria operação
