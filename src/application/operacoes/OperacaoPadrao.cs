@@ -14,11 +14,7 @@ public sealed class OperacaoPadrao(ICallControl callControl) : IOperacao
     private const string InstrucoesGerais =
         "Você é um atendente telefônico. Fale em português do Brasil, com frases curtas.";
 
-    // Provisório: sem filas configuradas, o cliente só ouve o aviso e a chamada continua.
-    private const string AvisoDeTransferencia =
-        " Se o cliente pedir para ser transferido ou para falar com uma pessoa, diga apenas que a ligação está sendo transferida.";
-
-    public string Instrucoes => Filas.Count > 0 ? InstrucoesGerais : InstrucoesGerais + AvisoDeTransferencia;
+    public string Instrucoes => InstrucoesComuns.ComTransferencia(InstrucoesGerais, Filas);
 
     public IReadOnlyCollection<string> Filas => callControl.QueueNames;
 

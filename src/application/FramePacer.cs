@@ -17,8 +17,10 @@ public sealed class FramePacer
         var clock = Stopwatch.StartNew();
         long accountedFrames = 0;
 
-        while (!cancellationToken.IsCancellationRequested)
+        while (true)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             var elapsedFrames = clock.ElapsedMilliseconds / TelephonyAudio.FrameDurationMs;
             var dueFrames = Math.Min(elapsedFrames - accountedFrames, MaxCatchUpFrames);
             accountedFrames = elapsedFrames;

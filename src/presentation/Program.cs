@@ -1,5 +1,6 @@
 using Cognivox.Adapters.Ami;
 using Cognivox.Adapters.AudioSocket;
+using Cognivox.Adapters.MySql;
 using Cognivox.Adapters.Realtime;
 using Cognivox.Application;
 using Cognivox.Application.Operacoes;
@@ -25,10 +26,16 @@ builder.Services.AddSingleton<ICallHandler, VoiceCallHandler>();
 // Para criar um tipo de atendimento: implemente IOperacao, registre aqui e associe
 // os números em Operacoes:PorNumeroDiscado no appsettings.json.
 builder.Services.AddOperacao<OperacaoPadrao>(OperacaoPadrao.Nome);
+builder.Services.AddOperacao<OperacaoTeste>(OperacaoTeste.Nome);
 builder.Services.AddSingleton<IOperacaoFactory>(services => new OperacaoFactory(
     services.GetServices<OperacaoRegistrada>(),
     builder.Configuration.GetSection("Operacoes:PorNumeroDiscado").Get<Dictionary<string, string>>() ?? [],
     services.GetRequiredService<ILogger<OperacaoFactory>>()));
+
+var bancoTransportadora = builder.Configuration.GetConnectionString("banco_transportadora");
+if (string.IsNullOrEmpty(bancoTransportadora))
+    throw new InvalidOperationException("Preencha ConnectionStrings:banco_transportadora");
+builder.Services.AddSingleton<ITransportadoraConsultas>(_ => new MySqlTransportadoraConsultas(bancoTransportadora));
 
 builder.Services.AddSingleton<AmiEventHandler>();
 builder.Services.AddSingleton<AmiClient>();

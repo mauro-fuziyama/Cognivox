@@ -8,15 +8,16 @@ Serviço em .NET 10 que liga chamadas do Asterisk à OpenAI Realtime API para at
 
 O modelo pode transferir a chamada para uma fila, encerrar e enviar DTMF. Quando o cliente fala por cima, a resposta é interrompida.
 
-> Estado atual: testado com Asterisk e OpenAI simulados. Falta validar com uma chamada real. O MySQL está previsto, mas ainda não é usado.
+> Estado atual: a primeira chamada real funcionou em 21/12/2026, com Asterisk 24.0.0. Os testes automatizados usam Asterisk e OpenAI simulados. O MySQL é usado só pela `OperacaoTeste`.
 
-> Transferência: enquanto `Ami:Queues` estiver vazio, a `OperacaoPadrao` só avisa o cliente de que a ligação está sendo transferida. Nenhuma transferência é feita, e a chamada continua.
+> Transferência: enquanto `Ami:Queues` estiver vazio, as operações `Padrao` e `Teste` só avisam o cliente de que a ligação está sendo transferida. Nenhuma transferência é feita, e a chamada continua.
 
 ## Requisitos
 
 - SDK do .NET 10
 - Asterisk com `app_audiosocket`, `func_uuid` e AMI ativos
 - Chave de API da OpenAI
+- MySQL com o banco da transportadora, usado pela `OperacaoTeste`
 
 ## Configuração
 
@@ -25,6 +26,7 @@ O modelo pode transferir a chamada para uma fila, encerrar e enviar DTMF. Quando
 
 | Seção | Conteúdo |
 | --- | --- |
+| `ConnectionStrings:banco_transportadora` | Conexão com o banco da transportadora. O serviço não inicia sem ela |
 | `Ami` | Endereço, usuário e senha do AMI. `Queues` associa o nome de cada fila à extensão no dialplan |
 | `AudioSocket` | Endereço e porta em que o serviço ouve (padrão `127.0.0.1:9092`) |
 | `OpenAiRealtime` | Chave, modelo, voz e transcrição |
@@ -42,17 +44,36 @@ O AudioSocket não tem senha nem criptografia. Exponha a porta só para o IP do 
 dotnet run --project src/presentation
 ```
 
-Em container, com `Ami:Host` apontando para o IP do Asterisk:
+Em container, com `Ami:Host` apontando para o IP do Asterisk e a conexão do MySQL sem usar `localhost`, que ali é o próprio container:
 
 ```
 docker compose up --build
 ```
+
+## Problemas conhecidos
+
+**O Asterisk registra `AudioSocket connection ... timedout after MAX_CONNECT_TIMEOUT_MSEC (2000)`.** O serviço está no ar, mas um firewall no caminho bloqueia ou atrasa a conexão. Além do firewall do Windows, verifique o do antivírus: o Norton 360 causou esse erro ao reter a primeira conexão após cada início do serviço. Libere a entrada na porta TCP 9092 só para o IP do Asterisk.
 
 ## Testes
 
 ```
 dotnet test Cognivox.slnx
 ```
+
+## Operação de teste
+
+A `OperacaoTeste`, de nome `Teste`, atende como uma transportadora. Para usá-la, associe um número discado a `Teste` em `Operacoes:PorNumeroDiscado`.
+
+| Ferramenta | Entrada | Resultado |
+| --- | --- | --- |
+| `consultar_pedidos` | CPF | Pedidos do cliente, do status mais recente ao mais antigo, com a filial em que cada um está |
+| `listar_cidades_com_filial` | UF | Cidades do estado com filial |
+| `consultar_filiais` | Cidade | Endereço e horário de abertura e fechamento |
+
+- O CPF é a única identificação do cliente.
+- As filiais funcionam de segunda a sexta-feira. Esse dado não está no banco: fica nas instruções da operação.
+- As consultas são só de leitura, com limite de 5 segundos para conectar e 5 para executar.
+- Os dados de teste, fictícios, estão em [dados_teste_transportadora.sql](docs/dados_teste_transportadora.sql). O script não cria as tabelas nem os registros de `status_pedido`.
 
 ## Novo tipo de atendimento
 
@@ -104,6 +125,6 @@ Arquitetura Hexagonal, detalhada em [arquitetura.md](docs/arquitetura.md).
 | --- | --- |
 | `src/domain` | Entidades e portas |
 | `src/application` | Conversa, operações e tools |
-| `src/adapters` | AMI, AudioSocket e Realtime API |
+| `src/adapters` | AMI, AudioSocket, Realtime API e MySQL |
 | `src/presentation` | Host e configuração |
 | `tests` | Testes automatizados |

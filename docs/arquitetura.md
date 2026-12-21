@@ -24,4 +24,5 @@
 * A operação autoriza cada ação pedida pelo modelo antes da execução
 * A operação pode oferecer ferramentas próprias ao modelo, como a busca em uma RAG, que será definida depois
 * As filas de transferência ainda não serão configuradas. Por enquanto, o cliente apenas ouve que a ligação está sendo transferida
+* A OperacaoTeste informa pedidos, identificando o cliente pelo CPF, e filiais, a partir do banco MySQL da transportadora
 * As customizações de cada atendimento, como consultas a recursos externos incluídas no contexto da conversa, são implementadas na própria operação

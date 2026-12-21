@@ -34,7 +34,7 @@ Informações de senha e token nunca devem ficar expostas no código. Devem ser 
 - `OperacaoDispatcher` entrega os eventos à `IOperacao` em ordem, um por vez e fora do fluxo de áudio. A operação age por `IAtendimento` e autoriza toda ação do modelo antes da execução; uma falha ao decidir nega a ação. `AtendimentoEncerrado` é entregue por último, depois que a chamada acabou, com limite de 10 segundos.
 - `IOperacao.Ferramentas` declara ações próprias da operação para o modelo. Passam pela mesma autorização e fila das demais. A RAG será uma dessas ferramentas; ainda não existe no código.
 - A transcrição da fala do cliente usa `gpt-transcribe`. O `gpt-live-transcribe` não aceita detecção de fala do servidor.
-- MySQL ainda não é usado no código.
+- MySQL: a `OperacaoTeste` consulta o banco `banco_transportadora` pela porta `ITransportadoraConsultas`, implementada em `src/adapters/mysql` com MySqlConnector. Consultas sempre parametrizadas e com limite de tempo.
 
 A fonte das decisões de arquitetura é `docs/arquitetura.md`.
 
