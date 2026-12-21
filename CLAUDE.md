@@ -8,6 +8,10 @@ Cognivox é um sistema que conecta um sistema de telefonia Asterisk a um LLM.
 
 Stack: C#, .NET 10, MySQL e Docker.
 
+## Regra 
+
+Não deverá ser feito nem uma suposição ou adivinhação. Caso uma informação falte ou algo seja ambiguo a dúvida deverá ser questionada e resolvida pelo usuário. A documentação deve ser atualizada.
+
 ## Segurança
 
 Informações de senha e token nunca devem ficar expostas no código. Devem ser armazenados no arquivo de configuração appsettings.json.
@@ -26,6 +30,9 @@ Informações de senha e token nunca devem ficar expostas no código. Devem ser 
 - Controle de chamada: AMI. Mídia: AudioSocket. LLM: OpenAI Realtime API (formato GA, não o beta).
 - O áudio interno é G.711 μ-law 8 kHz em quadros de 20 ms. O AudioSocket só transporta PCM linear, e o adapter faz a conversão.
 - A variável de canal `COGNIVOX_UUID` liga a sessão de áudio ao Uniqueid e ao Linkedid pelo evento VarSet. Exemplo de dialplan em `docs/asterisk/extensions.conf.example`.
+- As regras de cada tipo de atendimento ficam em implementações de `IOperacao`, uma instância por chamada. O número discado (`Exten` do evento Newchannel) escolhe a operação por `Operacoes:PorNumeroDiscado`; sem correspondência, vale `OperacaoPadrao`. Novas operações vão em `src/application/operacoes` e são registradas no `Program.cs`.
+- `OperacaoDispatcher` entrega os eventos à `IOperacao` em ordem, um por vez e fora do fluxo de áudio. A operação age por `IAtendimento` e autoriza toda ação do modelo antes da execução; uma falha ao decidir nega a ação. `AtendimentoEncerrado` é entregue por último, depois que a chamada acabou, com limite de 10 segundos.
+- A transcrição da fala do cliente usa `gpt-transcribe`. O `gpt-live-transcribe` não aceita detecção de fala do servidor.
 - MySQL ainda não é usado no código.
 
 A fonte das decisões de arquitetura é `docs/arquitetura.md`.

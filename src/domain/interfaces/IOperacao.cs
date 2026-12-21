@@ -1,0 +1,24 @@
+using Cognivox.Domain.Entities;
+
+namespace Cognivox.Domain.Interfaces;
+
+/// <summary>
+/// Regras de um tipo de atendimento. Uma instância é criada por chamada e seus métodos assíncronos
+/// são chamados um de cada vez, então ela pode guardar estado sem sincronização.
+/// </summary>
+public interface IOperacao
+{
+    /// <summary>Orientações que o modelo segue no início da conversa.</summary>
+    string Instrucoes { get; }
+
+    /// <summary>Filas para as quais esta operação pode transferir. Vazia desativa a transferência.</summary>
+    IReadOnlyCollection<string> Filas { get; }
+
+    /// <summary>Recebe os acontecimentos da conversa, na ordem em que ocorreram.</summary>
+    Task AoReceberEventoAsync(
+        EventoAtendimento evento, IAtendimento atendimento, CancellationToken cancellationToken);
+
+    /// <summary>Decide se uma ação pedida pelo modelo pode ser executada. Uma falha aqui nega a ação.</summary>
+    Task<AutorizacaoAcao> AutorizarAcaoAsync(
+        AcaoSolicitada acao, IAtendimento atendimento, CancellationToken cancellationToken);
+}

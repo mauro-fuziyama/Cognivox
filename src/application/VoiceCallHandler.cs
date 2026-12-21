@@ -1,4 +1,6 @@
+using Cognivox.Application.Operacoes;
 using Cognivox.Application.Tools;
+using Cognivox.Domain.Entities;
 using Cognivox.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -8,8 +10,8 @@ namespace Cognivox.Application;
 public sealed class VoiceCallHandler(
     ICallSessionRegistry sessionRegistry,
     IVoiceModel voiceModel,
+    IOperacaoFactory operacaoFactory,
     ICallControl callControl,
-    CallToolExecutor toolExecutor,
     ILoggerFactory loggerFactory) : ICallHandler
 {
     private static readonly TimeSpan CorrelationTimeout = TimeSpan.FromSeconds(3);
@@ -29,16 +31,29 @@ public sealed class VoiceCallHandler(
             sessionId, session.UniqueId, session.LinkedId);
         try
         {
-            var tools = CallToolCatalog.Build(callControl.QueueNames);
-            await using var modelSession = await voiceModel.ConnectAsync(tools, cancellationToken);
-            var conversation = new VoiceConversation(
-                session, audioChannel, modelSession, toolExecutor, loggerFactory.CreateLogger<VoiceConversation>());
-            await conversation.RunAsync(cancellationToken);
+            var operacao = operacaoFactory.Criar(session.DialedNumber);
+            var settings = new ConversationSettings(operacao.Instrucoes, CallToolCatalog.Build(operacao.Filas));
+            await using var modelSession = await voiceModel.ConnectAsync(settings, cancellationToken);
+            using var callEnd = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            await CreateConversation(session, operacao, audioChannel, modelSession, callEnd).RunAsync();
         }
         finally
         {
             sessionRegistry.Remove(sessionId);
             _logger.LogInformation("Sessão {SessionId} encerrada", sessionId);
         }
+    }
+
+    private VoiceConversation CreateConversation(
+        CallSession session, IOperacao operacao, IAudioChannel audioChannel, IVoiceModelSession modelSession,
+        CancellationTokenSource callEnd)
+    {
+        var logger = loggerFactory.CreateLogger<VoiceConversation>();
+        var playback = new PlaybackBuffer();
+        var atendimento = new Atendimento(session, operacao.Filas, callControl, modelSession, playback, callEnd.Token);
+        var dispatcher = new OperacaoDispatcher(operacao, atendimento, logger);
+        var toolExecutor = new CallToolExecutor(dispatcher, atendimento, logger);
+        return new VoiceConversation(
+            session, audioChannel, modelSession, playback, dispatcher, toolExecutor, callEnd, logger);
     }
 }

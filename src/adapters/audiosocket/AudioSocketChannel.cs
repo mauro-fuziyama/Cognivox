@@ -5,6 +5,8 @@ namespace Cognivox.Adapters.AudioSocket;
 
 public sealed class AudioSocketChannel(Guid sessionId, Stream stream) : IAudioChannel
 {
+    private static readonly TimeSpan EndTimeout = TimeSpan.FromSeconds(1);
+
     public Guid SessionId { get; } = sessionId;
 
     /// <summary>Lê o UUID que o Asterisk envia no primeiro quadro da conexão.</summary>
@@ -35,5 +37,20 @@ public sealed class AudioSocketChannel(Guid sessionId, Stream stream) : IAudioCh
         AudioSocketFrame.WriteHeader(packet, AudioSocketFrameType.Pcm8Khz, pcmBytes);
         MuLawCodec.Decode(muLawFrame.Span, packet.AsSpan(AudioSocketFrame.HeaderBytes));
         await stream.WriteAsync(packet, cancellationToken);
+    }
+
+    public async Task EndAsync()
+    {
+        var packet = new byte[AudioSocketFrame.HeaderBytes];
+        AudioSocketFrame.WriteHeader(packet, AudioSocketFrameType.Terminate, payloadLength: 0);
+        try
+        {
+            using var writeDeadline = new CancellationTokenSource(EndTimeout);
+            await stream.WriteAsync(packet, writeDeadline.Token);
+        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException or OperationCanceledException)
+        {
+            // O Asterisk já fechou a conexão.
+        }
     }
 }

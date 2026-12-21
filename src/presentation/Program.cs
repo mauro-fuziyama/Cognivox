@@ -2,8 +2,9 @@ using Cognivox.Adapters.Ami;
 using Cognivox.Adapters.AudioSocket;
 using Cognivox.Adapters.Realtime;
 using Cognivox.Application;
-using Cognivox.Application.Tools;
+using Cognivox.Application.Operacoes;
 using Cognivox.Domain.Interfaces;
+using Cognivox.Presentation;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -18,8 +19,15 @@ builder.Services.AddOptions<RealtimeOptions>()
 builder.Services.AddOptions<AudioSocketOptions>().BindConfiguration(AudioSocketOptions.SectionName);
 
 builder.Services.AddSingleton<ICallSessionRegistry, CallSessionRegistry>();
-builder.Services.AddSingleton<CallToolExecutor>();
 builder.Services.AddSingleton<ICallHandler, VoiceCallHandler>();
+
+// Para criar um tipo de atendimento: implemente IOperacao, registre aqui e associe
+// os números em Operacoes:PorNumeroDiscado no appsettings.json.
+builder.Services.AddOperacao<OperacaoPadrao>(OperacaoPadrao.Nome);
+builder.Services.AddSingleton<IOperacaoFactory>(services => new OperacaoFactory(
+    services.GetServices<OperacaoRegistrada>(),
+    builder.Configuration.GetSection("Operacoes:PorNumeroDiscado").Get<Dictionary<string, string>>() ?? [],
+    services.GetRequiredService<ILogger<OperacaoFactory>>()));
 
 builder.Services.AddSingleton<AmiEventHandler>();
 builder.Services.AddSingleton<AmiClient>();

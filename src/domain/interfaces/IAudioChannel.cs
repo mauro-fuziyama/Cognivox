@@ -8,4 +8,7 @@ public interface IAudioChannel
     IAsyncEnumerable<byte[]> ReadAudioAsync(CancellationToken cancellationToken);
 
     Task WriteAudioAsync(ReadOnlyMemory<byte> muLawFrame, CancellationToken cancellationToken);
+
+    /// <summary>Devolve a chamada ao dialplan. Não falha se a conexão já caiu.</summary>
+    Task EndAsync();
 }

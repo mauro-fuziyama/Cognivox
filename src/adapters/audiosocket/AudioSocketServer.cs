@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using Cognivox.Domain.Interfaces;
@@ -21,6 +22,7 @@ public sealed class AudioSocketServer(
     IOptions<AudioSocketOptions> options, ICallHandler callHandler, ILogger<AudioSocketServer> logger) : BackgroundService
 {
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(5);
+    private readonly ConcurrentDictionary<Guid, Task> _activeConnections = new();
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -28,11 +30,24 @@ public sealed class AudioSocketServer(
         listener.Start();
         logger.LogInformation("AudioSocket ouvindo em {Endpoint}", listener.LocalEndpoint);
 
-        while (!stoppingToken.IsCancellationRequested)
+        try
         {
-            var tcpClient = await listener.AcceptTcpClientAsync(stoppingToken);
-            _ = ServeAsync(tcpClient, stoppingToken);
+            while (!stoppingToken.IsCancellationRequested)
+                TrackConnection(ServeAsync(await listener.AcceptTcpClientAsync(stoppingToken), stoppingToken));
         }
+        finally
+        {
+            // Ao parar o serviço, cada operação ainda precisa receber o fim do atendimento.
+            await Task.WhenAll(_activeConnections.Values);
+        }
+    }
+
+    private void TrackConnection(Task connection)
+    {
+        var connectionId = Guid.NewGuid();
+        _activeConnections[connectionId] = connection;
+        connection.ContinueWith(
+            _ => _activeConnections.TryRemove(connectionId, out Task? _), TaskScheduler.Default);
     }
 
     private async Task ServeAsync(TcpClient tcpClient, CancellationToken stoppingToken)

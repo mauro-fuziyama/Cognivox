@@ -1,3 +1,4 @@
+using Cognivox.Application.Operacoes;
 using Cognivox.Application.Tools;
 using Cognivox.Domain.Entities;
 using Cognivox.Domain.Interfaces;
@@ -5,34 +6,47 @@ using Microsoft.Extensions.Logging;
 
 namespace Cognivox.Application;
 
-/// <summary>Conduz uma conversa: áudio nos dois sentidos, barge-in e tools.</summary>
+/// <summary>Conduz uma conversa: áudio nos dois sentidos, barge-in, tools e eventos da operação.</summary>
 public sealed class VoiceConversation(
     CallSession session,
     IAudioChannel audioChannel,
     IVoiceModelSession modelSession,
+    PlaybackBuffer playback,
+    OperacaoDispatcher operacaoDispatcher,
     CallToolExecutor toolExecutor,
-    ILogger<VoiceConversation> logger)
+    CancellationTokenSource callEnd,
+    ILogger logger)
 {
-    private static readonly TimeSpan MaxPlaybackWait = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan PlaybackPollInterval = TimeSpan.FromMilliseconds(20);
-    private readonly PlaybackBuffer _playback = new();
     private Task _runningTools = Task.CompletedTask;
 
-    public async Task RunAsync(CancellationToken cancellationToken)
+    public async Task RunAsync()
     {
-        using var conversationEnd = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var token = conversationEnd.Token;
+        operacaoDispatcher.Iniciar();
+        try
+        {
+            await ConverseAsync(callEnd.Token);
+        }
+        finally
+        {
+            await callEnd.CancelAsync();
+            // Primeiro libera a chamada, para o cliente não esperar a operação terminar.
+            await audioChannel.EndAsync();
+            await operacaoDispatcher.FinalizarAsync();
+        }
+    }
 
-        await modelSession.RequestResponseAsync(token);
+    private async Task ConverseAsync(CancellationToken token)
+    {
+        await modelSession.RequestResponseAsync(guidance: null, token);
         Task[] activities =
         [
             ForwardCallerAudioAsync(token),
-            FramePacer.RunAsync(() => audioChannel.WriteAudioAsync(_playback.DequeueFrame(), token), token),
+            FramePacer.RunAsync(() => audioChannel.WriteAudioAsync(playback.DequeueFrame(), token), token),
             ProcessModelEventsAsync(token)
         ];
 
         var firstFinished = await Task.WhenAny(activities);
-        await conversationEnd.CancelAsync();
+        await callEnd.CancelAsync();
         await Task.WhenAll([.. activities, _runningTools]).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
         if (firstFinished.Exception is { } failure)
@@ -56,24 +70,48 @@ public sealed class VoiceConversation(
         switch (modelEvent)
         {
             case ModelAudioReceived audio:
-                _playback.Enqueue(audio.ItemId, audio.MuLawAudio);
+                playback.Enqueue(audio.ItemId, audio.MuLawAudio);
                 break;
             case CallerSpeechStarted:
                 await InterruptPlaybackAsync(cancellationToken);
+                operacaoDispatcher.Publicar(new ClienteComecouAFalar());
                 break;
-            case ToolCallsRequested request:
-                // Em segundo plano: a leitura de eventos precisa continuar para o barge-in funcionar.
-                _runningTools = RunToolsAfterAsync(_runningTools, request.ToolCalls, cancellationToken);
+            case CallerTranscribed transcription:
+                operacaoDispatcher.Publicar(new FalaDoCliente(transcription.Text));
+                break;
+            case ModelTranscribed transcription:
+                operacaoDispatcher.Publicar(new FalaDoModelo(transcription.Text));
+                break;
+            case ModelResponseFinished response:
+                FinishResponse(response, cancellationToken);
                 break;
             case ModelErrorReported error:
-                logger.LogWarning("Erro do modelo na sessão {SessionId}: {Message}", session.SessionId, error.Message);
+                ReportModelError(error.Message);
                 break;
         }
     }
 
+    private void FinishResponse(ModelResponseFinished response, CancellationToken cancellationToken)
+    {
+        if (response.FailureDetail is { } failureDetail)
+            ReportModelError(failureDetail);
+
+        operacaoDispatcher.Publicar(new RespostaEncerrada(response.Situacao));
+
+        // Em segundo plano: a leitura de eventos precisa continuar para o barge-in funcionar.
+        if (response.ToolCalls.Count > 0)
+            _runningTools = RunToolsAfterAsync(_runningTools, response.ToolCalls, cancellationToken);
+    }
+
+    private void ReportModelError(string message)
+    {
+        logger.LogWarning("Erro do modelo na sessão {SessionId}: {Message}", session.SessionId, message);
+        operacaoDispatcher.Publicar(new ErroDoModelo(message));
+    }
+
     private async Task InterruptPlaybackAsync(CancellationToken cancellationToken)
     {
-        foreach (var interruption in _playback.Interrupt())
+        foreach (var interruption in playback.Interrupt())
             await modelSession.TruncateAsync(interruption, cancellationToken);
     }
 
@@ -96,21 +134,12 @@ public sealed class VoiceConversation(
         var conversationContinues = true;
         foreach (var toolCall in toolCalls)
         {
-            var outcome = await toolExecutor.ExecuteAsync(
-                toolCall, session, () => WaitForPlaybackAsync(cancellationToken), cancellationToken);
+            var outcome = await toolExecutor.ExecuteAsync(toolCall, cancellationToken);
             await modelSession.SendToolResultAsync(toolCall.CallId, outcome.ResultJson, cancellationToken);
             conversationContinues &= outcome.ConversationContinues;
         }
 
         if (conversationContinues)
-            await modelSession.RequestResponseAsync(cancellationToken);
-    }
-
-    /// <summary>Deixa a despedida terminar de tocar antes de transferir ou encerrar.</summary>
-    private async Task WaitForPlaybackAsync(CancellationToken cancellationToken)
-    {
-        var deadline = DateTime.UtcNow + MaxPlaybackWait;
-        while (!_playback.IsDrained && DateTime.UtcNow < deadline)
-            await Task.Delay(PlaybackPollInterval, cancellationToken);
+            await modelSession.RequestResponseAsync(guidance: null, cancellationToken);
     }
 }

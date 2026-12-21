@@ -70,6 +70,7 @@ public sealed class AmiClient(
         using var reader = new StreamReader(stream, Encoding.UTF8);
         await reader.ReadLineAsync(cancellationToken); // Saudação "Asterisk Call Manager/x.y.z"
 
+        eventHandler.Reset();
         _stream = stream;
         try
         {

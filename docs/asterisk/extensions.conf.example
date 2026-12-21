@@ -5,9 +5,14 @@
 ; Chamadas originadas já chegam com COGNIVOX_UUID definido pelo Originate.
 exten => s,1,Answer()
  same => n,ExecIf($["${COGNIVOX_UUID}" = ""]?Set(COGNIVOX_UUID=${UUID()}))
+; Troque pelo endereço do serviço Cognivox visto pelo Asterisk.
  same => n,AudioSocket(${COGNIVOX_UUID},127.0.0.1:9092)
  same => n,Hangup()
 
 [cognivox-filas]
+; O número é o mesmo de Ami:Queues no appsettings.json.
 exten => 600,1,Queue(suporte)
  same => n,Hangup()
+
+; No contexto dos seus ramais ou do tronco, encaminhe um número para o Cognivox:
+; exten => 9000,1,Goto(cognivox-voz,s,1)

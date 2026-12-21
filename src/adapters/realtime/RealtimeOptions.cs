@@ -8,5 +8,8 @@ public sealed class RealtimeOptions
     public string ApiKey { get; set; } = "";
     public string Model { get; set; } = "gpt-realtime-2.1";
     public string Voice { get; set; } = "marin";
-    public string Instructions { get; set; } = "";
+
+    /// <summary>O gpt-live-transcribe não serve aqui: ele não aceita a detecção de fala do servidor.</summary>
+    public string TranscriptionModel { get; set; } = "gpt-transcribe";
+    public string TranscriptionLanguage { get; set; } = "pt";
 }

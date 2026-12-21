@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using System.Text;
+using System.Text.Json.Nodes;
 using Cognivox.Adapters.Ami;
 using Cognivox.Adapters.AudioSocket;
 using Cognivox.Adapters.Realtime;
@@ -57,7 +57,7 @@ public class AdapterTests
               {"type":"function_call","name":"encerrar_chamada","call_id":"call_1","arguments":"{}"}]}}
             """;
 
-        var request = Assert.IsType<ToolCallsRequested>(RealtimeProtocol.Parse(Encoding.UTF8.GetBytes(json)));
+        var request = Assert.IsType<ModelResponseFinished>(RealtimeProtocol.Parse(JsonNode.Parse(json)!));
 
         Assert.Equal(new ToolCall("call_1", "encerrar_chamada", "{}"), Assert.Single(request.ToolCalls));
     }

@@ -7,13 +7,17 @@ using Cognivox.Domain.Interfaces;
 
 namespace Cognivox.Adapters.Realtime;
 
-public sealed class RealtimeSession(WebSocket webSocket) : IVoiceModelSession
+public sealed class RealtimeSession(WebSocket webSocket, string initialInstructions) : IVoiceModelSession
 {
     private const int ReceiveBufferBytes = 16 * 1024;
     private static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(2);
 
     // O WebSocket aceita só um envio por vez.
     private readonly SemaphoreSlim _sendLock = new(1, 1);
+    private readonly ResponseQueue _responses = new();
+    private volatile string _instructions = initialInstructions;
+
+    public bool IsResponding => _responses.IsBusy;
 
     public async IAsyncEnumerable<VoiceModelEvent> ReadEventsAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -23,7 +27,9 @@ public sealed class RealtimeSession(WebSocket webSocket) : IVoiceModelSession
 
         while (await ReceiveMessageAsync(receiveBuffer, message, cancellationToken))
         {
-            if (RealtimeProtocol.Parse(message.GetBuffer().AsSpan(0, (int)message.Length)) is { } modelEvent)
+            var serverEvent = JsonNode.Parse(message.GetBuffer().AsSpan(0, (int)message.Length))!;
+            await AdvanceResponsesAsync(serverEvent, cancellationToken);
+            if (RealtimeProtocol.Parse(serverEvent) is { } modelEvent)
                 yield return modelEvent;
         }
     }
@@ -37,8 +43,21 @@ public sealed class RealtimeSession(WebSocket webSocket) : IVoiceModelSession
     public Task SendToolResultAsync(string callId, string resultJson, CancellationToken cancellationToken) =>
         SendAsync(RealtimeProtocol.ToolResult(callId, resultJson), cancellationToken);
 
-    public Task RequestResponseAsync(CancellationToken cancellationToken) =>
-        SendAsync(RealtimeProtocol.CreateResponse(), cancellationToken);
+    public Task UpdateInstructionsAsync(string instructions, CancellationToken cancellationToken)
+    {
+        _instructions = instructions;
+        return SendAsync(RealtimeProtocol.InstructionsUpdate(instructions), cancellationToken);
+    }
+
+    public Task AddContextAsync(string information, CancellationToken cancellationToken) =>
+        SendAsync(RealtimeProtocol.SystemMessage(information), cancellationToken);
+
+    public Task RequestResponseAsync(string? guidance, CancellationToken cancellationToken)
+    {
+        // As instruções de uma resposta substituem as da sessão, por isso vão juntas.
+        var instructions = guidance is null ? null : $"{_instructions}\n\nNesta resposta: {guidance}";
+        return SendIfAnyAsync(_responses.Request(RealtimeProtocol.CreateResponse(instructions)), cancellationToken);
+    }
 
     public async Task SendAsync(JsonObject clientEvent, CancellationToken cancellationToken)
     {
@@ -69,6 +88,26 @@ public sealed class RealtimeSession(WebSocket webSocket) : IVoiceModelSession
 
         webSocket.Dispose();
     }
+
+    private Task AdvanceResponsesAsync(JsonNode serverEvent, CancellationToken cancellationToken)
+    {
+        switch ((string?)serverEvent["type"])
+        {
+            case "response.created":
+                _responses.OnCreated();
+                return Task.CompletedTask;
+            case "response.done":
+                return SendIfAnyAsync(_responses.OnFinished(), cancellationToken);
+            case "error":
+                var rejectedEventId = (string?)serverEvent["error"]?["event_id"];
+                return SendIfAnyAsync(_responses.OnRejected(rejectedEventId), cancellationToken);
+            default:
+                return Task.CompletedTask;
+        }
+    }
+
+    private Task SendIfAnyAsync(JsonObject? clientEvent, CancellationToken cancellationToken) =>
+        clientEvent is null ? Task.CompletedTask : SendAsync(clientEvent, cancellationToken);
 
     /// <summary>Monta uma mensagem completa. Devolve false quando o servidor fecha a conexão.</summary>
     private async Task<bool> ReceiveMessageAsync(
