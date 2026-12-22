@@ -1,0 +1,72 @@
+# Implantação completa na VPS. Ver docs/implantacao-vps.md.
+# Os serviços usam a rede do host: o RTP funciona sem NAT do Docker e o ufw vale para todas as portas.
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD_FILE: /run/segredos/senha_root
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - ./dados/mysql:/var/lib/mysql
+      - ./deploy/gerado/mysql/senha_root:/run/segredos/senha_root:ro
+      - ./deploy/mysql/01-bancos.sh:/docker-entrypoint-initdb.d/01-bancos.sh:ro
+      - ./deploy/gerado/mysql/usuarios.sql:/docker-entrypoint-initdb.d/02-usuarios.sql:ro
+      - ./deploy/mysql:/esquema:ro
+      - ./docs:/dados_teste:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  asterisk:
+    build: deploy/asterisk
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./deploy/gerado/asterisk:/etc/asterisk/gerado:ro
+
+  cognivox:
+    build: .
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./src/presentation/appsettings.json:/app/appsettings.json:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+      asterisk:
+        condition: service_started
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web/Dockerfile
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./dados/letsencrypt:/etc/letsencrypt:ro
+      - ./dados/acme:/var/www/acme:ro
+
+  certbot:
+    # O webroot com endereço IP exige Certbot 5.4 ou superior.
+    image: certbot/certbot:v5.4.0
+    restart: unless-stopped
+    environment:
+      IP_PUBLICO: ${IP_PUBLICO:?rode deploy/preparar.sh}
+    volumes:
+      - ./dados/letsencrypt:/etc/letsencrypt
+      - ./dados/acme:/var/www/acme
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        while :; do
+        if certbot certonly --non-interactive --agree-tos --register-unsafely-without-email
+        --preferred-profile shortlived --webroot -w /var/www/acme
+        --ip-address "$$IP_PUBLICO" --cert-name cognivox --keep-until-expiring;
+        then sleep 6h; else sleep 1h; fi;
+        done
+    depends_on:
+      - web

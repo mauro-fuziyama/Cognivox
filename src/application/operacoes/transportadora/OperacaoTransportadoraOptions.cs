@@ -1,8 +1,8 @@
-namespace Cognivox.Application.Operacoes.Teste;
+namespace Cognivox.Application.Operacoes.Transportadora;
 
-public sealed class OperacaoTesteOptions
+public sealed class OperacaoTransportadoraOptions
 {
-    public const string SectionName = "Operacoes:Teste";
+    public const string SectionName = "Operacoes:Transportadora";
 
     /// <summary>
     /// Durante o ditado do CPF, tempo que o modelo espera o cliente começar a falar antes de

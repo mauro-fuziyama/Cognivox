@@ -9,3 +9,12 @@ appsettings.json
 appsettings.*.json
 !appsettings.example.json
 docs/comandos_ami.txt
+
+# Implantação: dados e arquivos com senhas
+dados/
+deploy/gerado/
+.env
+
+# Softphone
+node_modules/
+web/softphone/dist/

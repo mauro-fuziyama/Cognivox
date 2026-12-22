@@ -7,3 +7,9 @@ specs/
 tests/
 **/appsettings.json
 **/appsettings.*.json
+
+dados/
+deploy/gerado/
+.env
+**/node_modules/
+**/dist/

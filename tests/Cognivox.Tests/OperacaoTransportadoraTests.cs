@@ -1,5 +1,5 @@
 using Cognivox.Application.Operacoes;
-using Cognivox.Application.Operacoes.Teste;
+using Cognivox.Application.Operacoes.Transportadora;
 using Cognivox.Domain.Entities;
 using Cognivox.Domain.Enums;
 using Cognivox.Domain.Interfaces;
@@ -7,19 +7,19 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cognivox.Tests;
 
-public class OperacaoTesteTests
+public class OperacaoTransportadoraTests
 {
     private static readonly Filial Uberlandia = new(
         "Filial Uberlândia", "Rodovia do Contorno, 292", "Uberlândia", "MG", TimeSpan.FromHours(8), TimeSpan.FromHours(18));
 
     private readonly ConsultasSimuladas _consultas = new();
     private readonly AtendimentoSimulado _atendimento = new();
-    private readonly OperacaoTeste _operacao;
+    private readonly OperacaoTransportadora _operacao;
 
-    public OperacaoTesteTests() => _operacao = new OperacaoTeste(
+    public OperacaoTransportadoraTests() => _operacao = new OperacaoTransportadora(
         callControl: null!, _consultas,
-        new OperacaoTesteOptions { EsperaPeloCliente = TimeSpan.FromMilliseconds(150) },
-        NullLogger<OperacaoTeste>.Instance);
+        new OperacaoTransportadoraOptions { EsperaPeloCliente = TimeSpan.FromMilliseconds(150) },
+        NullLogger<OperacaoTransportadora>.Instance);
 
     [Fact]
     public async Task CPF_ditado_em_pedacos_e_montado_pela_transcricao()

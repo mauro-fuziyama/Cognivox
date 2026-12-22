@@ -8,16 +8,16 @@ Serviço em .NET 10 que liga chamadas do Asterisk à OpenAI Realtime API para at
 
 O modelo pode transferir a chamada para uma fila, encerrar e enviar DTMF. Quando o cliente fala por cima, a resposta é interrompida.
 
-> Estado atual: a primeira chamada real funcionou em 21/12/2026, com Asterisk 24.0.0. Os testes automatizados usam Asterisk e OpenAI simulados. O MySQL é usado pelas operações `Teste` e `Consulta`.
+> Estado atual: a primeira chamada real funcionou em 21/12/2026, com Asterisk 24.0.0. Os testes automatizados usam Asterisk e OpenAI simulados. O MySQL é usado pelas operações `Transportadora` e `Consulta`.
 
-> Transferência: enquanto `Ami:Queues` estiver vazio, as operações `Padrao`, `Teste` e `Consulta` só avisam o cliente de que a ligação está sendo transferida. Nenhuma transferência é feita, e a chamada continua.
+> Transferência: enquanto `Ami:Queues` estiver vazio, as operações `Padrao`, `Transportadora` e `Consulta` só avisam o cliente de que a ligação está sendo transferida. Nenhuma transferência é feita, e a chamada continua.
 
 ## Requisitos
 
 - SDK do .NET 10
 - Asterisk com `app_audiosocket`, `func_uuid` e AMI ativos
 - Chave de API da OpenAI
-- MySQL com o banco da transportadora, usado pela `OperacaoTeste`, e o banco de consultas médicas, usado pela `OperacaoConsulta`
+- MySQL com o banco da transportadora, usado pela `OperacaoTransportadora`, e o banco de consultas médicas, usado pela `OperacaoConsulta`
 
 ## Configuração
 
@@ -32,9 +32,9 @@ O modelo pode transferir a chamada para uma fila, encerrar e enviar DTMF. Quando
 | `AudioSocket` | Endereço e porta em que o serviço ouve (padrão `127.0.0.1:9092`) |
 | `OpenAiRealtime` | Chave, modelo e transcrição. `Voice` e `TranscriptionPrompt` são os padrões, usados quando a operação não define os seus |
 | `Operacoes:PorNumeroDiscado` | Número discado e nome da operação. Sem associação, vale `Padrao` |
-| `Operacoes:<nome>:Voice` e `Operacoes:<nome>:TranscriptionPrompt` | Voz e contexto da transcrição de cada operação (`Teste`, `Consulta`). Vazios, valem `OpenAiRealtime:Voice` e `OpenAiRealtime:TranscriptionPrompt`. A voz vale desde o início da chamada, porque a Realtime não a troca depois que o modelo fala |
-| `Operacoes:Consulta:EsperaPeloCliente` | Igual a `Operacoes:Teste:EsperaPeloCliente`, para a operação `Consulta`, no ditado do CPF ou da carteirinha |
-| `Operacoes:Teste:EsperaPeloCliente` | Na operação `Teste`, durante o ditado do CPF, quanto o atendente espera o cliente começar a falar antes de perguntar se ele continua na linha. Formato `00:00:10` (padrão); deve ser maior que zero |
+| `Operacoes:<nome>:Voice` e `Operacoes:<nome>:TranscriptionPrompt` | Voz e contexto da transcrição de cada operação (`Transportadora`, `Consulta`). Vazios, valem `OpenAiRealtime:Voice` e `OpenAiRealtime:TranscriptionPrompt`. A voz vale desde o início da chamada, porque a Realtime não a troca depois que o modelo fala |
+| `Operacoes:Consulta:EsperaPeloCliente` | Igual a `Operacoes:Transportadora:EsperaPeloCliente`, para a operação `Consulta`, no ditado do CPF ou da carteirinha |
+| `Operacoes:Transportadora:EsperaPeloCliente` | Na operação `Transportadora`, durante o ditado do CPF, quanto o atendente espera o cliente começar a falar antes de perguntar se ele continua na linha. Formato `00:00:10` (padrão); deve ser maior que zero |
 
 3. No Asterisk, adapte [extensions.conf.example](docs/asterisk/extensions.conf.example). O usuário AMI precisa de `read=call,dialplan` e `write=call,originate`.
 
@@ -54,6 +54,10 @@ Em container, com `Ami:Host` apontando para o IP do Asterisk e a conexão do MyS
 docker compose up --build
 ```
 
+## Implantação na VPS
+
+Planejada e ainda não testada: Asterisk, serviço, MySQL e um softphone WebRTC de teste em containers numa VPS. O roteiro e as pendências estão em [implantacao-vps.md](docs/implantacao-vps.md).
+
 ## Problemas conhecidos
 
 **O Asterisk registra `AudioSocket connection ... timedout after MAX_CONNECT_TIMEOUT_MSEC (2000)`.** O serviço está no ar, mas um firewall no caminho bloqueia ou atrasa a conexão. Além do firewall do Windows, verifique o do antivírus: o Norton 360 causou esse erro ao reter a primeira conexão após cada início do serviço. Libere a entrada na porta TCP 9092 só para o IP do Asterisk.
@@ -72,9 +76,9 @@ Esse registro contém dados pessoais, como o CPF. Use só em teste e retire depo
 dotnet test Cognivox.slnx
 ```
 
-## Operação de teste
+## Operação Transportadora
 
-A `OperacaoTeste`, de nome `Teste`, atende como uma transportadora. Para usá-la, associe um número discado a `Teste` em `Operacoes:PorNumeroDiscado`.
+A `OperacaoTransportadora`, de nome `Transportadora`, atende como uma transportadora. Para usá-la, associe um número discado a `Transportadora` em `Operacoes:PorNumeroDiscado`.
 
 | Ferramenta | Entrada | Resultado |
 | --- | --- | --- |
@@ -104,16 +108,16 @@ A `OperacaoConsulta`, de nome `Consulta`, atende como uma central de consultas m
 | `buscar_horarios_livres` | Especialidade, cidade, `consultorio_id`, `data` e `mais_opcoes` (os três últimos opcionais) | Os 3 primeiros horários livres. Com `data`, a partir das 00:00 do dia (ou de agora, se for hoje). Com `mais_opcoes` e sem data, a partir do dia seguinte ao último horário oferecido |
 | `marcar_consulta` | `agenda_id` | Marca um dos horários oferecidos, se ainda estiver livre |
 
-- O paciente se identifica por CPF (11 dígitos) ou carteirinha (16 dígitos). O serviço monta o número a partir da transcrição, como na operação `Teste`. A carteirinha só tem o tamanho conferido.
+- O paciente se identifica por CPF (11 dígitos) ou carteirinha (16 dígitos). O serviço monta o número a partir da transcrição, como na operação `Transportadora`. A carteirinha só tem o tamanho conferido.
 - Consultar consultas marcadas, cancelar e marcar exigem o paciente identificado. Saber os consultórios de uma especialidade não exige: a Mara não pede CPF nem carteirinha nesse caso. `marcar_consulta` só aceita um `agenda_id` devolvido pela última busca com resultado.
 - Marcar e cancelar são `UPDATE` condicionais: se outro paciente tomar o horário antes, a marcação falha e o atendente busca outros.
-- Se a cidade, a especialidade ou o consultório não existirem, a ferramenta devolve as especialidades e as cidades válidas. A cidade pedida pelo modelo é conferida na transcrição, como na `Teste`.
-- A atendente da `Consulta` é a Mara, com a voz `shimmer` e um tom calmo e acolhedor, para soar como outro serviço em relação à Ana, da `Teste` (voz `marin`). Voz e prompt de transcrição vêm de `Operacoes:Consulta`.
+- Se a cidade, a especialidade ou o consultório não existirem, a ferramenta devolve as especialidades e as cidades válidas. A cidade pedida pelo modelo é conferida na transcrição, como na `Transportadora`.
+- A atendente da `Consulta` é a Mara, com a voz `shimmer` e um tom calmo e acolhedor, para soar como outro serviço em relação à Ana, da `Transportadora` (voz `marin`). Voz e prompt de transcrição vêm de `Operacoes:Consulta`.
 - O horário de Brasília é fixo em UTC-3, sem horário de verão.
 
 ## Novo tipo de atendimento
 
-1. Crie em `src/application/operacoes` um subdiretório com o nome da função do agente, como `teste`, `consulta` ou `padrao`. Nele ficam a classe que implementa `IOperacao` e as classes que só ela usa. O namespace segue o subdiretório, como `Cognivox.Application.Operacoes.Teste`. A classe implementa:
+1. Crie em `src/application/operacoes` um subdiretório com o nome da função do agente, como `transportadora`, `consulta` ou `padrao`. Nele ficam a classe que implementa `IOperacao` e as classes que só ela usa. O namespace segue o subdiretório, como `Cognivox.Application.Operacoes.Transportadora`. A classe implementa:
    - `Instrucoes` e `Filas`: orientações do modelo e filas permitidas.
    - `Ferramentas`: ações próprias que o modelo pode pedir, como uma busca em base de conhecimento. Pode ser vazia.
    - `AoReceberEventoAsync`: recebe início e fim da chamada, fala do cliente e do modelo em texto, início da fala do cliente, fim de resposta e erro.
@@ -164,3 +168,5 @@ Arquitetura Hexagonal, detalhada em [arquitetura.md](docs/arquitetura.md).
 | `src/adapters` | AMI, AudioSocket, Realtime API e MySQL |
 | `src/presentation` | Host e configuração |
 | `tests` | Testes automatizados |
+| `web/softphone` | Softphone WebRTC de teste, em React |
+| `deploy` | Containers e configuração da VPS |

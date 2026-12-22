@@ -6,7 +6,7 @@ using Cognivox.Application;
 using Cognivox.Application.Operacoes;
 using Cognivox.Application.Operacoes.Consulta;
 using Cognivox.Application.Operacoes.Padrao;
-using Cognivox.Application.Operacoes.Teste;
+using Cognivox.Application.Operacoes.Transportadora;
 using Cognivox.Domain.Interfaces;
 using Cognivox.Presentation;
 
@@ -28,11 +28,11 @@ builder.Services.AddSingleton<ICallHandler, VoiceCallHandler>();
 
 // Para criar um tipo de atendimento: implemente IOperacao, registre aqui e associe
 // os números em Operacoes:PorNumeroDiscado no appsettings.json.
-var opcoesDaOperacaoTeste = builder.Configuration.GetSection(OperacaoTesteOptions.SectionName)
-    .Get<OperacaoTesteOptions>() ?? new OperacaoTesteOptions();
-if (opcoesDaOperacaoTeste.EsperaPeloCliente <= TimeSpan.Zero)
-    throw new InvalidOperationException($"{OperacaoTesteOptions.SectionName}:EsperaPeloCliente deve ser maior que zero");
-builder.Services.AddSingleton(opcoesDaOperacaoTeste);
+var opcoesDaOperacaoTransportadora = builder.Configuration.GetSection(OperacaoTransportadoraOptions.SectionName)
+    .Get<OperacaoTransportadoraOptions>() ?? new OperacaoTransportadoraOptions();
+if (opcoesDaOperacaoTransportadora.EsperaPeloCliente <= TimeSpan.Zero)
+    throw new InvalidOperationException($"{OperacaoTransportadoraOptions.SectionName}:EsperaPeloCliente deve ser maior que zero");
+builder.Services.AddSingleton(opcoesDaOperacaoTransportadora);
 var opcoesDaOperacaoConsulta = builder.Configuration.GetSection(OperacaoConsultaOptions.SectionName)
     .Get<OperacaoConsultaOptions>() ?? new OperacaoConsultaOptions();
 if (opcoesDaOperacaoConsulta.EsperaPeloCliente <= TimeSpan.Zero)
@@ -40,7 +40,7 @@ if (opcoesDaOperacaoConsulta.EsperaPeloCliente <= TimeSpan.Zero)
 builder.Services.AddSingleton(opcoesDaOperacaoConsulta);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddOperacao<OperacaoPadrao>(OperacaoPadrao.Nome);
-builder.Services.AddOperacao<OperacaoTeste>(OperacaoTeste.Nome);
+builder.Services.AddOperacao<OperacaoTransportadora>(OperacaoTransportadora.Nome);
 builder.Services.AddOperacao<OperacaoConsulta>(OperacaoConsulta.Nome);
 builder.Services.AddSingleton<IOperacaoFactory>(services => new OperacaoFactory(
     services.GetServices<OperacaoRegistrada>(),

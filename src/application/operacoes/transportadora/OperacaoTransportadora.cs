@@ -6,16 +6,16 @@ using Cognivox.Domain.Entities;
 using Cognivox.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
-namespace Cognivox.Application.Operacoes.Teste;
+namespace Cognivox.Application.Operacoes.Transportadora;
 
 /// <summary>Atendimento de uma transportadora: situação de pedidos e informações das filiais.</summary>
-public sealed class OperacaoTeste(
+public sealed class OperacaoTransportadora(
     ICallControl callControl,
     ITransportadoraConsultas consultas,
-    OperacaoTesteOptions options,
-    ILogger<OperacaoTeste> logger) : IOperacao
+    OperacaoTransportadoraOptions options,
+    ILogger<OperacaoTransportadora> logger) : IOperacao
 {
-    public const string Nome = "Teste";
+    public const string Nome = "Transportadora";
 
     private const string InstrucoesDaOperacao = """
         Você é atendente telefônico de uma transportadora. O seu nome é Ana. Fale em português do Brasil, com frases curtas.

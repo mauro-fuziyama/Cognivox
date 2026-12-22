@@ -18,14 +18,21 @@
 
 # Operações de atendimento
 * As regras de cada tipo de atendimento são implementações de IOperacao, com uma instância por chamada
-* Cada operação e suas dependências ficam em um subdiretório de operacoes com o nome da função do agente, como operacoes/teste e operacoes/padrao. O que é comum a todas as operações fica na raiz de operacoes
+* Cada operação e suas dependências ficam em um subdiretório de operacoes com o nome da função do agente, como operacoes/transportadora e operacoes/padrao. O que é comum a todas as operações fica na raiz de operacoes
 * A operação é escolhida pelo número discado (Exten do evento Newchannel do AMI)
 * A operação recebe os eventos da conversa em tipos próprios do domínio, fora do fluxo de áudio
 * A operação é avisada do início e do fim da chamada
 * A operação autoriza cada ação pedida pelo modelo antes da execução
 * A operação pode oferecer ferramentas próprias ao modelo, como a busca em uma RAG, que será definida depois
 * As filas de transferência ainda não serão configuradas. Por enquanto, o cliente apenas ouve que a ligação está sendo transferida
-* A OperacaoTeste informa pedidos, identificando o cliente pelo CPF, e filiais, a partir do banco MySQL da transportadora
+* A OperacaoTransportadora informa pedidos, identificando o cliente pelo CPF, e filiais, a partir do banco MySQL da transportadora
 * A OperacaoConsulta (nome Consulta) consulta, cancela e marca consultas médicas, identificando o paciente por CPF ou carteirinha, a partir do banco MySQL de consultas (porta IConsultasMedicas)
 * A coleta de números ditados (CPF, carteirinha) é comum às operações e fica na raiz de operacoes (ColetaDeNumero, MontadorDeDigitos, DitadoDeDigitos)
 * As customizações de cada atendimento, como consultas a recursos externos incluídas no contexto da conversa, são implementadas na própria operação
+
+# Implantação
+* Situação: planejada e documentada, ainda não testada. Detalhes em implantacao-vps.md
+* VPS com Ubuntu 24.04, tudo em containers (docker-compose.vps.yml), com os dados do MySQL mapeados para o filesystem
+* Testes por softphone WebRTC: página estática em React (web/softphone)
+* Sem domínio: certificado Let's Encrypt para o IP público
+* Acesso à página e ao áudio só a partir de IPs autorizados
