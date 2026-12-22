@@ -7,6 +7,7 @@ using Cognivox.Adapters.AudioSocket;
 using Cognivox.Adapters.Realtime;
 using Cognivox.Application;
 using Cognivox.Application.Operacoes;
+using Cognivox.Application.Operacoes.Padrao;
 using Cognivox.Application.Tools;
 using Cognivox.Domain.Entities;
 using Cognivox.Domain.Enums;
@@ -116,6 +117,7 @@ public sealed class CallFlowTests : IDisposable
         await _realtimeApi.AcceptAsync();
         var session = (await _realtimeApi.WaitForEventAsync("session.update", token))["session"]!;
         Assert.Equal("gpt-transcribe", (string?)session["audio"]!["input"]!["transcription"]!["model"]);
+        Assert.Contains("CPF", (string?)session["audio"]!["input"]!["transcription"]!["prompt"]);
         await _realtimeApi.WaitForEventAsync("response.create", token);
 
         // Sem consultar o pedido, a operação nega o encerramento e o modelo recebe o motivo.

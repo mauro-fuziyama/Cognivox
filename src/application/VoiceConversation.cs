@@ -77,9 +77,11 @@ public sealed class VoiceConversation(
                 operacaoDispatcher.Publicar(new ClienteComecouAFalar());
                 break;
             case CallerTranscribed transcription:
+                logger.LogDebug("Cliente: {Texto}", transcription.Text);
                 operacaoDispatcher.Publicar(new FalaDoCliente(transcription.Text));
                 break;
             case ModelTranscribed transcription:
+                logger.LogDebug("Modelo: {Texto}", transcription.Text);
                 operacaoDispatcher.Publicar(new FalaDoModelo(transcription.Text));
                 break;
             case ModelResponseFinished response:
@@ -135,6 +137,8 @@ public sealed class VoiceConversation(
         foreach (var toolCall in toolCalls)
         {
             var outcome = await toolExecutor.ExecuteAsync(toolCall, cancellationToken);
+            logger.LogDebug("Ferramenta {Ferramenta} {Argumentos}: {Resultado}",
+                toolCall.Name, toolCall.ArgumentsJson, outcome.Result);
             await modelSession.SendToolResultAsync(toolCall.CallId, outcome.Result, cancellationToken);
             conversationContinues &= outcome.ConversationContinues;
         }

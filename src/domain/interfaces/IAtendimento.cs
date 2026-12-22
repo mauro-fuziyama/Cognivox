@@ -19,6 +19,12 @@ public interface IAtendimento
     /// <summary>Inclui uma informação na conversa sem fazer o modelo falar.</summary>
     Task IncluirNoContextoAsync(string informacao, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Liga ou desliga a resposta automática do modelo ao fim da fala do cliente. Desligada, ele só
+    /// fala por <see cref="FalarAsync"/>. Vale até a operação ligar de novo. Começa ligada.
+    /// </summary>
+    Task ResponderAutomaticamenteAsync(bool ativa, CancellationToken cancellationToken);
+
     /// <summary>Faz o modelo falar. Se ele já estiver respondendo, espera a resposta terminar.</summary>
     Task FalarAsync(string orientacao, CancellationToken cancellationToken);
 }

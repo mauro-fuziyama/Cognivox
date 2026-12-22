@@ -24,6 +24,12 @@ public interface IVoiceModelSession : IAsyncDisposable
 
     Task AddContextAsync(string information, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Liga ou desliga a resposta automática ao fim da fala do cliente. Desligada, o modelo
+    /// só fala quando <see cref="RequestResponseAsync"/> for chamado.
+    /// </summary>
+    Task SetAutomaticResponseAsync(bool enabled, CancellationToken cancellationToken);
+
     /// <summary>Pede uma resposta, que espera a atual terminar. A orientação vale só para ela.</summary>
     Task RequestResponseAsync(string? guidance, CancellationToken cancellationToken);
 }

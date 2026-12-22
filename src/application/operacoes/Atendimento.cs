@@ -45,6 +45,9 @@ public sealed class Atendimento(
     public Task IncluirNoContextoAsync(string informacao, CancellationToken cancellationToken) =>
         AgirAsync(token => modelSession.AddContextAsync(informacao, token), cancellationToken);
 
+    public Task ResponderAutomaticamenteAsync(bool ativa, CancellationToken cancellationToken) =>
+        AgirAsync(token => modelSession.SetAutomaticResponseAsync(ativa, token), cancellationToken);
+
     public Task FalarAsync(string orientacao, CancellationToken cancellationToken) =>
         AgirAsync(token => modelSession.RequestResponseAsync(orientacao, token), cancellationToken);
 

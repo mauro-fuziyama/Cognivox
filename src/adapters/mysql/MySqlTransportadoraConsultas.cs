@@ -7,9 +7,6 @@ namespace Cognivox.Adapters.MySql;
 /// <summary>Consultas, só de leitura, ao banco da transportadora.</summary>
 public sealed class MySqlTransportadoraConsultas : ITransportadoraConsultas, IAsyncDisposable
 {
-    // O cliente espera em silêncio na linha, então a consulta precisa desistir cedo.
-    private const uint LimiteEmSegundos = 5;
-
     private const string SelecionarPedidos = """
         SELECT c.nome AS cliente, p.descricao, s.descricao AS status, p.data_modificacao,
                f.nome, f.Endereco, f.Cidade, f.UF, f.HoraAbertura, f.HoraFechamento
@@ -24,6 +21,9 @@ public sealed class MySqlTransportadoraConsultas : ITransportadoraConsultas, IAs
     private const string SelecionarCidades =
         "SELECT DISTINCT Cidade FROM filial WHERE UF = @valor AND Cidade IS NOT NULL ORDER BY Cidade";
 
+    private const string SelecionarTodasAsCidades =
+        "SELECT DISTINCT Cidade FROM filial WHERE Cidade IS NOT NULL ORDER BY Cidade";
+
     private const string SelecionarFiliais = """
         SELECT nome, Endereco, Cidade, UF, HoraAbertura, HoraFechamento
         FROM filial WHERE Cidade = @valor ORDER BY nome
@@ -33,12 +33,7 @@ public sealed class MySqlTransportadoraConsultas : ITransportadoraConsultas, IAs
 
     public MySqlTransportadoraConsultas(string connectionString)
     {
-        var configuracao = new MySqlConnectionStringBuilder(connectionString)
-        {
-            ConnectionTimeout = LimiteEmSegundos,
-            DefaultCommandTimeout = LimiteEmSegundos
-        };
-        _dataSource = new MySqlDataSource(configuracao.ConnectionString);
+        _dataSource = FonteDeDadosMySql.Criar(connectionString);
     }
 
     public async Task<ClienteComPedidos?> BuscarPedidosAsync(string cpf, CancellationToken cancellationToken)
@@ -55,6 +50,9 @@ public sealed class MySqlTransportadoraConsultas : ITransportadoraConsultas, IAs
     public Task<IReadOnlyList<string>> ListarCidadesAsync(string uf, CancellationToken cancellationToken) =>
         ConsultarAsync(SelecionarCidades, uf, leitor => leitor.GetString("Cidade"), cancellationToken);
 
+    public Task<IReadOnlyList<string>> ListarTodasAsCidadesAsync(CancellationToken cancellationToken) =>
+        ConsultarAsync(SelecionarTodasAsCidades, valor: null, leitor => leitor.GetString("Cidade"), cancellationToken);
+
     /// <summary>A collation do banco ignora acentos e maiúsculas no nome da cidade.</summary>
     public Task<IReadOnlyList<Filial>> BuscarFiliaisAsync(string cidade, CancellationToken cancellationToken) =>
         ConsultarAsync(SelecionarFiliais, cidade, LerFilial, cancellationToken);
@@ -62,11 +60,12 @@ public sealed class MySqlTransportadoraConsultas : ITransportadoraConsultas, IAs
     public ValueTask DisposeAsync() => _dataSource.DisposeAsync();
 
     private async Task<IReadOnlyList<TLinha>> ConsultarAsync<TLinha>(
-        string sql, string valor, Func<MySqlDataReader, TLinha> lerLinha, CancellationToken cancellationToken)
+        string sql, string? valor, Func<MySqlDataReader, TLinha> lerLinha, CancellationToken cancellationToken)
     {
         await using var conexao = await _dataSource.OpenConnectionAsync(cancellationToken);
         await using var comando = new MySqlCommand(sql, conexao);
-        comando.Parameters.AddWithValue("@valor", valor);
+        if (valor is not null)
+            comando.Parameters.AddWithValue("@valor", valor);
         await using var leitor = await comando.ExecuteReaderAsync(cancellationToken);
 
         var linhas = new List<TLinha>();

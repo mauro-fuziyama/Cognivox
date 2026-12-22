@@ -1,3 +1,4 @@
+using Cognivox.Application.Operacoes.Padrao;
 using Cognivox.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 

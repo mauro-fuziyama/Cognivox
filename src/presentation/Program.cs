@@ -4,6 +4,9 @@ using Cognivox.Adapters.MySql;
 using Cognivox.Adapters.Realtime;
 using Cognivox.Application;
 using Cognivox.Application.Operacoes;
+using Cognivox.Application.Operacoes.Consulta;
+using Cognivox.Application.Operacoes.Padrao;
+using Cognivox.Application.Operacoes.Teste;
 using Cognivox.Domain.Interfaces;
 using Cognivox.Presentation;
 
@@ -25,8 +28,20 @@ builder.Services.AddSingleton<ICallHandler, VoiceCallHandler>();
 
 // Para criar um tipo de atendimento: implemente IOperacao, registre aqui e associe
 // os números em Operacoes:PorNumeroDiscado no appsettings.json.
+var opcoesDaOperacaoTeste = builder.Configuration.GetSection(OperacaoTesteOptions.SectionName)
+    .Get<OperacaoTesteOptions>() ?? new OperacaoTesteOptions();
+if (opcoesDaOperacaoTeste.EsperaPeloCliente <= TimeSpan.Zero)
+    throw new InvalidOperationException($"{OperacaoTesteOptions.SectionName}:EsperaPeloCliente deve ser maior que zero");
+builder.Services.AddSingleton(opcoesDaOperacaoTeste);
+var opcoesDaOperacaoConsulta = builder.Configuration.GetSection(OperacaoConsultaOptions.SectionName)
+    .Get<OperacaoConsultaOptions>() ?? new OperacaoConsultaOptions();
+if (opcoesDaOperacaoConsulta.EsperaPeloCliente <= TimeSpan.Zero)
+    throw new InvalidOperationException($"{OperacaoConsultaOptions.SectionName}:EsperaPeloCliente deve ser maior que zero");
+builder.Services.AddSingleton(opcoesDaOperacaoConsulta);
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddOperacao<OperacaoPadrao>(OperacaoPadrao.Nome);
 builder.Services.AddOperacao<OperacaoTeste>(OperacaoTeste.Nome);
+builder.Services.AddOperacao<OperacaoConsulta>(OperacaoConsulta.Nome);
 builder.Services.AddSingleton<IOperacaoFactory>(services => new OperacaoFactory(
     services.GetServices<OperacaoRegistrada>(),
     builder.Configuration.GetSection("Operacoes:PorNumeroDiscado").Get<Dictionary<string, string>>() ?? [],
@@ -36,6 +51,11 @@ var bancoTransportadora = builder.Configuration.GetConnectionString("banco_trans
 if (string.IsNullOrEmpty(bancoTransportadora))
     throw new InvalidOperationException("Preencha ConnectionStrings:banco_transportadora");
 builder.Services.AddSingleton<ITransportadoraConsultas>(_ => new MySqlTransportadoraConsultas(bancoTransportadora));
+
+var bancoConsulta = builder.Configuration.GetConnectionString("banco_consulta");
+if (string.IsNullOrEmpty(bancoConsulta))
+    throw new InvalidOperationException("Preencha ConnectionStrings:banco_consulta");
+builder.Services.AddSingleton<IConsultasMedicas>(_ => new MySqlConsultasMedicas(bancoConsulta));
 
 builder.Services.AddSingleton<AmiEventHandler>();
 builder.Services.AddSingleton<AmiClient>();

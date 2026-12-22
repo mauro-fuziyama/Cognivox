@@ -16,3 +16,4 @@ exten => 600,1,Queue(suporte)
 
 ; No contexto dos seus ramais ou do tronco, encaminhe um número para o Cognivox:
 ; exten => 9000,1,Goto(cognivox-voz,s,1)
+; exten => 9001,1,Goto(cognivox-voz,s,1)

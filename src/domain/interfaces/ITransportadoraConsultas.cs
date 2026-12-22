@@ -10,5 +10,8 @@ public interface ITransportadoraConsultas
 
     Task<IReadOnlyList<string>> ListarCidadesAsync(string uf, CancellationToken cancellationToken);
 
+    /// <summary>Todas as cidades com filial, de qualquer estado.</summary>
+    Task<IReadOnlyList<string>> ListarTodasAsCidadesAsync(CancellationToken cancellationToken);
+
     Task<IReadOnlyList<Filial>> BuscarFiliaisAsync(string cidade, CancellationToken cancellationToken);
 }

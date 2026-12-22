@@ -34,7 +34,8 @@ public sealed class VoiceCallHandler(
             var operacao = operacaoFactory.Criar(session.DialedNumber);
             var ferramentas = operacao.Ferramentas;
             var settings = new ConversationSettings(
-                operacao.Instrucoes, CallToolCatalog.Build(operacao.Filas, ferramentas));
+                operacao.Instrucoes, CallToolCatalog.Build(operacao.Filas, ferramentas),
+                operacao.Voz, operacao.PromptDeTranscricao);
             await using var modelSession = await voiceModel.ConnectAsync(settings, cancellationToken);
             using var callEnd = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             await CreateConversation(session, operacao, ferramentas, audioChannel, modelSession, callEnd).RunAsync();

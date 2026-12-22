@@ -1,7 +1,8 @@
+using Cognivox.Application.Operacoes;
 using Cognivox.Domain.Entities;
 using Cognivox.Domain.Interfaces;
 
-namespace Cognivox.Application.Operacoes;
+namespace Cognivox.Application.Operacoes.Padrao;
 
 /// <summary>
 /// Usada quando o número discado não está associado a nenhuma operação. Não reage a eventos,

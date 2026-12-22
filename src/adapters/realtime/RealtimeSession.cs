@@ -52,6 +52,9 @@ public sealed class RealtimeSession(WebSocket webSocket, string initialInstructi
     public Task AddContextAsync(string information, CancellationToken cancellationToken) =>
         SendAsync(RealtimeProtocol.SystemMessage(information), cancellationToken);
 
+    public Task SetAutomaticResponseAsync(bool enabled, CancellationToken cancellationToken) =>
+        SendAsync(RealtimeProtocol.TurnDetectionUpdate(enabled), cancellationToken);
+
     public Task RequestResponseAsync(string? guidance, CancellationToken cancellationToken)
     {
         // As instruções de uma resposta substituem as da sessão, por isso vão juntas.

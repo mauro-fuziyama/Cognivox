@@ -17,7 +17,7 @@ public static class RealtimeProtocol
             ["type"] = "realtime",
             ["output_modalities"] = new JsonArray("audio"),
             ["instructions"] = settings.Instructions,
-            ["audio"] = BuildAudioConfiguration(options),
+            ["audio"] = BuildAudioConfiguration(options, settings),
             ["tools"] = new JsonArray([.. settings.Tools.Select(BuildTool)]),
             ["tool_choice"] = "auto"
         }
@@ -52,6 +52,27 @@ public static class RealtimeProtocol
     {
         ["type"] = "session.update",
         ["session"] = new JsonObject { ["type"] = "realtime", ["instructions"] = instructions }
+    };
+
+    /// <summary>Liga ou desliga só a resposta automática; a detecção de fala continua e interrompe o modelo.</summary>
+    public static JsonObject TurnDetectionUpdate(bool createResponse) => new()
+    {
+        ["type"] = "session.update",
+        ["session"] = new JsonObject
+        {
+            ["type"] = "realtime",
+            ["audio"] = new JsonObject
+            {
+                ["input"] = new JsonObject { ["turn_detection"] = TurnDetection(createResponse) }
+            }
+        }
+    };
+
+    private static JsonObject TurnDetection(bool createResponse) => new()
+    {
+        ["type"] = "server_vad",
+        ["create_response"] = createResponse,
+        ["interrupt_response"] = true
     };
 
     public static JsonObject SystemMessage(string text) => new()
@@ -96,27 +117,31 @@ public static class RealtimeProtocol
             _ => null
         };
 
-    private static JsonObject BuildAudioConfiguration(RealtimeOptions options) => new()
+    private static JsonObject BuildTranscriptionConfiguration(RealtimeOptions options, string? operationPrompt)
+    {
+        var transcription = new JsonObject
+        {
+            ["model"] = options.TranscriptionModel,
+            ["languages"] = new JsonArray(options.TranscriptionLanguage)
+        };
+        var prompt = string.IsNullOrWhiteSpace(operationPrompt) ? options.TranscriptionPrompt : operationPrompt;
+        if (!string.IsNullOrWhiteSpace(prompt))
+            transcription["prompt"] = prompt;
+        return transcription;
+    }
+
+    private static JsonObject BuildAudioConfiguration(RealtimeOptions options, ConversationSettings settings) => new()
     {
         ["input"] = new JsonObject
         {
             ["format"] = new JsonObject { ["type"] = MuLawFormat },
-            ["transcription"] = new JsonObject
-            {
-                ["model"] = options.TranscriptionModel,
-                ["languages"] = new JsonArray(options.TranscriptionLanguage)
-            },
-            ["turn_detection"] = new JsonObject
-            {
-                ["type"] = "server_vad",
-                ["create_response"] = true,
-                ["interrupt_response"] = true
-            }
+            ["transcription"] = BuildTranscriptionConfiguration(options, settings.TranscriptionPrompt),
+            ["turn_detection"] = TurnDetection(createResponse: true)
         },
         ["output"] = new JsonObject
         {
             ["format"] = new JsonObject { ["type"] = MuLawFormat },
-            ["voice"] = options.Voice
+            ["voice"] = string.IsNullOrWhiteSpace(settings.Voice) ? options.Voice : settings.Voice
         }
     };
 

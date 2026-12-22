@@ -11,6 +11,12 @@ public interface IOperacao
     /// <summary>Orientações que o modelo segue no início da conversa.</summary>
     string Instrucoes { get; }
 
+    /// <summary>Voz do atendente. Null usa a voz padrão da configuração. Vale desde o início da chamada.</summary>
+    string? Voz => null;
+
+    /// <summary>Contexto da ligação para a transcrição da fala do cliente. Null usa o padrão da configuração.</summary>
+    string? PromptDeTranscricao => null;
+
     /// <summary>Filas para as quais esta operação pode transferir. Vazia desativa a transferência.</summary>
     IReadOnlyCollection<string> Filas { get; }
 

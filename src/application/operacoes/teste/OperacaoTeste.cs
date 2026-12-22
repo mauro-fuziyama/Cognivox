@@ -1,29 +1,45 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Cognivox.Application.Operacoes;
 using Cognivox.Application.Tools;
 using Cognivox.Domain.Entities;
 using Cognivox.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
-namespace Cognivox.Application.Operacoes;
+namespace Cognivox.Application.Operacoes.Teste;
 
 /// <summary>Atendimento de uma transportadora: situação de pedidos e informações das filiais.</summary>
-public sealed class OperacaoTeste(ICallControl callControl, ITransportadoraConsultas consultas) : IOperacao
+public sealed class OperacaoTeste(
+    ICallControl callControl,
+    ITransportadoraConsultas consultas,
+    OperacaoTesteOptions options,
+    ILogger<OperacaoTeste> logger) : IOperacao
 {
     public const string Nome = "Teste";
 
-    private const int DigitosDoCpf = 11;
-
     private const string InstrucoesDaOperacao = """
-        Você é atendente telefônico de uma transportadora. Fale em português do Brasil, com frases curtas.
+        Você é atendente telefônico de uma transportadora. O seu nome é Ana. Fale em português do Brasil, com frases curtas.
+        Comece o atendimento com a seguinte frase: "Bom dia | Boa tarde | Boa noite. Sou a Ana e posso te ajudar com informações sobre pedido e filiais. Como posso te ajudar?"
+        Para falar Bom dia, Boa tarde ou boa noite use o fuso horário de Brasilia.
         Você só informa sobre pedidos e filiais. Para outros assuntos, diga que não tem essa informação.
         Use sempre as ferramentas e responda só com o que elas devolverem. Nunca invente dados.
         Antes de consultar, avise em poucas palavras que vai verificar.
+        Quando o atendimento finalizar, agradeça o cliente e desligue.
+        Se você não ouvir nada ou não entender o que o cliente disse, não suponha o assunto nem o que ele quer: diga que não entendeu e peça para repetir.
 
-        Pedidos: peça o CPF, repita os números para o cliente confirmar e só então consulte.
+        Pedido: antes de pedir o cpf, e sempre que for pedi-lo de novo, chame iniciar_ditado_do_cpf. Só peça o cpf depois que ela responder.
+        Peça para o cliente falar os dígitos com calma, em grupos de três, com uma pequena pausa entre os grupos.
+        Durante o ditado você só fala quando o sistema mandar: não comente nem repita os dígitos.
+        Nunca cite dígitos por conta própria: só leia os que o sistema informar.
+        O sistema avisa quando o CPF estiver completo e quais são os dígitos.
+        Leia esses dígitos, peça a confirmação e, depois do sim, use consultar_pedidos.
+        Se o cliente corrigir algum dígito, peça o CPF inteiro de novo.
         Se houver mais de um pedido, diga quantos são e cite primeiro o de status mais recente.
         Informe o status e a filial em que o pedido está neste momento.
 
-        Filiais: para saber em quais cidades há filial, você precisa do estado.
+
+        Filiais: para saber em quais cidades há filial, você precisa do estado. Peça o nome do estado, por exemplo "Minas Gerais", e nunca a sigla.
+        Você mesmo converte o nome do estado para a sigla de duas letras que a ferramenta pede.
         Para endereço ou horário de atendimento, você precisa da cidade.
         As filiais funcionam de segunda a sexta-feira, no horário informado pela consulta.
         """;
@@ -32,15 +48,28 @@ public sealed class OperacaoTeste(ICallControl callControl, ITransportadoraConsu
     private static readonly JsonSerializerOptions FormatoDaResposta =
         new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
+    private const string SemParametros = """{"type":"object","properties":{},"additionalProperties":false}""";
+
+    private readonly ColetaDeNumero _coleta = new(TipoDeNumero.Cpf, options.EsperaPeloCliente, logger);
+    private IReadOnlyList<string>? _cidadesComFilial;
+
+    public string? Voz => options.Voice;
+
+    public string? PromptDeTranscricao => options.TranscriptionPrompt;
+
     public string Instrucoes => InstrucoesComuns.ComTransferencia(InstrucoesDaOperacao, Filas);
 
     public IReadOnlyCollection<string> Filas => callControl.QueueNames;
 
     public IReadOnlyCollection<Ferramenta> Ferramentas =>
     [
+        new("iniciar_ditado_do_cpf",
+            "Avisa o sistema que o cliente vai ditar o CPF. Chame antes de pedir o CPF, também quando for pedir de novo.",
+            SemParametros,
+            IniciarDitadoAsync),
         new("consultar_pedidos",
-            "Consulta os pedidos de um cliente pelo CPF. Use depois que o cliente confirmar o CPF.",
-            EsquemaDeTexto("cpf", "Os 11 dígitos do CPF."),
+            "Consulta os pedidos do cliente com o CPF que o sistema montou. Use depois que o cliente confirmar.",
+            SemParametros,
             ConsultarPedidosAsync),
         new("listar_cidades_com_filial",
             "Lista as cidades de um estado em que a empresa tem filial.",
@@ -53,7 +82,19 @@ public sealed class OperacaoTeste(ICallControl callControl, ITransportadoraConsu
     ];
 
     public Task AoReceberEventoAsync(
-        EventoAtendimento evento, IAtendimento atendimento, CancellationToken cancellationToken) => Task.CompletedTask;
+        EventoAtendimento evento, IAtendimento atendimento, CancellationToken cancellationToken) =>
+        _coleta.AoReceberEventoAsync(evento, atendimento, cancellationToken);
+
+    private async Task<string> IniciarDitadoAsync(
+        string argumentosJson, IAtendimento atendimento, CancellationToken cancellationToken)
+    {
+        await _coleta.IniciarAsync(TipoDeNumero.Cpf, atendimento, cancellationToken);
+        return Responder(new
+        {
+            instrucao = "Peça o CPF agora, para o cliente falar em grupos de três dígitos, com pausa entre eles. "
+                + "Depois disso, fique em silêncio até o sistema mandar falar."
+        });
+    }
 
     public Task<AutorizacaoAcao> AutorizarAcaoAsync(
         AcaoSolicitada acao, IAtendimento atendimento, CancellationToken cancellationToken) =>
@@ -62,9 +103,8 @@ public sealed class OperacaoTeste(ICallControl callControl, ITransportadoraConsu
     private async Task<string> ConsultarPedidosAsync(
         string argumentosJson, IAtendimento atendimento, CancellationToken cancellationToken)
     {
-        var cpf = string.Concat(ToolArguments.ReadText(argumentosJson, "cpf").Where(char.IsAsciiDigit));
-        if (cpf.Length != DigitosDoCpf)
-            return Responder(new { erro = "O CPF precisa ter 11 dígitos. Peça para o cliente repetir." });
+        if (_coleta.Numero is not { } cpf)
+            return Responder(new { erro = _coleta.AguardarOuNumeroIncompleto() });
 
         var cliente = await consultas.BuscarPedidosAsync(cpf, cancellationToken);
         return cliente is null
@@ -83,9 +123,14 @@ public sealed class OperacaoTeste(ICallControl callControl, ITransportadoraConsu
     private async Task<string> ConsultarFiliaisAsync(
         string argumentosJson, IAtendimento atendimento, CancellationToken cancellationToken)
     {
-        var cidade = ToolArguments.ReadText(argumentosJson, "cidade").Trim();
+        var cidadePedida = ToolArguments.ReadText(argumentosJson, "cidade").Trim();
+        _cidadesComFilial ??= await consultas.ListarTodasAsCidadesAsync(cancellationToken);
+        var cidade = CidadeOuvida.Escolher(cidadePedida, _coleta.UltimaFala, _cidadesComFilial);
         var filiais = await consultas.BuscarFiliaisAsync(cidade, cancellationToken);
-        return Responder(new { cidade, filiais = filiais.Select(DescreverFilial) });
+        var correcao = cidade == cidadePedida
+            ? null
+            : $"Você entendeu {cidadePedida}, mas o cliente disse {cidade}. Corrija-se e informe sobre {cidade}.";
+        return Responder(new { cidade, correcao, filiais = filiais.Select(DescreverFilial) });
     }
 
     private static object DescreverPedido(Pedido pedido) => new
