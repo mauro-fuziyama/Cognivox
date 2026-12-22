@@ -105,7 +105,7 @@ A `OperacaoConsulta`, de nome `Consulta`, atende como uma central de consultas m
 | `marcar_consulta` | `agenda_id` | Marca um dos horários oferecidos, se ainda estiver livre |
 
 - O paciente se identifica por CPF (11 dígitos) ou carteirinha (16 dígitos). O serviço monta o número a partir da transcrição, como na operação `Teste`. A carteirinha só tem o tamanho conferido.
-- Consultar, cancelar e marcar exigem o paciente identificado. `marcar_consulta` só aceita um `agenda_id` devolvido pela última busca com resultado.
+- Consultar consultas marcadas, cancelar e marcar exigem o paciente identificado. Saber os consultórios de uma especialidade não exige: a Mara não pede CPF nem carteirinha nesse caso. `marcar_consulta` só aceita um `agenda_id` devolvido pela última busca com resultado.
 - Marcar e cancelar são `UPDATE` condicionais: se outro paciente tomar o horário antes, a marcação falha e o atendente busca outros.
 - Se a cidade, a especialidade ou o consultório não existirem, a ferramenta devolve as especialidades e as cidades válidas. A cidade pedida pelo modelo é conferida na transcrição, como na `Teste`.
 - A atendente da `Consulta` é a Mara, com a voz `shimmer` e um tom calmo e acolhedor, para soar como outro serviço em relação à Ana, da `Teste` (voz `marin`). Voz e prompt de transcrição vêm de `Operacoes:Consulta`.
