@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Cognivox.Application.Operacoes;
+namespace Cognivox.Application.Operacoes.Uteis;
 
 /// <summary>Extrai os dígitos de uma fala transcrita, em algarismos ou por extenso.</summary>
 public static partial class DigitosFalados

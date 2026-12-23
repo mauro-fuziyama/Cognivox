@@ -2,7 +2,7 @@ using Cognivox.Domain.Entities;
 using Cognivox.Domain.Errors;
 using Cognivox.Domain.Interfaces;
 
-namespace Cognivox.Application.Operacoes;
+namespace Cognivox.Application.Operacoes.Uteis;
 
 public sealed class Atendimento(
     CallSession session,

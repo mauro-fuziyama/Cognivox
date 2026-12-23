@@ -1,4 +1,4 @@
-namespace Cognivox.Application.Operacoes;
+namespace Cognivox.Application.Operacoes.Uteis;
 
 /// <summary>Número que o cliente dita pelo telefone, com o necessário para montá-lo e falar dele.</summary>
 /// <param name="Feminino">Define o artigo e a concordância das frases ditas ao cliente.</param>

@@ -1,4 +1,4 @@
-namespace Cognivox.Application.Operacoes;
+namespace Cognivox.Application.Operacoes.Uteis;
 
 public static class InstrucoesComuns
 {

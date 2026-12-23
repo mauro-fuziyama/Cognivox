@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Cognivox.Application.Operacoes;
+namespace Cognivox.Application.Operacoes.Uteis;
 
 /// <summary>
 /// Confere, na transcrição, a cidade que o modelo de voz pediu. Ele às vezes troca o nome

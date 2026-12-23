@@ -2,7 +2,7 @@ using Cognivox.Domain.Entities;
 using Cognivox.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
-namespace Cognivox.Application.Operacoes;
+namespace Cognivox.Application.Operacoes.Uteis;
 
 /// <summary>
 /// Coleta, pela voz, um número que o cliente dita em pedaços, como o CPF. Monta os dígitos a partir da

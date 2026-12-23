@@ -1,3 +1,4 @@
+using Cognivox.Application.Operacoes.Uteis;
 using Cognivox.Application.Tools;
 using Cognivox.Domain.Entities;
 using Cognivox.Domain.Interfaces;

@@ -1,3 +1,4 @@
+using Cognivox.Application.Operacoes.Uteis;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Cognivox.Application.Operacoes;

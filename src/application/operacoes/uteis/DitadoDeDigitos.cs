@@ -2,7 +2,7 @@ using Cognivox.Domain.Errors;
 using Cognivox.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
-namespace Cognivox.Application.Operacoes;
+namespace Cognivox.Application.Operacoes.Uteis;
 
 /// <summary>
 /// Controla o trecho da chamada em que o cliente dita um número, como o CPF ou a carteirinha. Nele o modelo não responde sozinho a cada

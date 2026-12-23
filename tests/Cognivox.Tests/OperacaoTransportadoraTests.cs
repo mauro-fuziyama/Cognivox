@@ -1,3 +1,4 @@
+using Cognivox.Application.Operacoes.Uteis;
 using Cognivox.Application.Operacoes;
 using Cognivox.Application.Operacoes.Transportadora;
 using Cognivox.Domain.Entities;
